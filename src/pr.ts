@@ -14,6 +14,7 @@
  * {{image:<basename>}}, and every such placeholder needs an upload. Create/edit uploads replace
  * every exact match with marked image Markdown; edit removal strips only exact marked references.
  */
+import { readFile } from "node:fs/promises";
 import {
 	createAzureRequester,
 	getAuthenticatedUserId,
@@ -45,6 +46,27 @@ import { createStatusService } from "./status/status.ts";
 
 function assertNever(value: never): never {
 	throw new Error(`Unhandled command: ${JSON.stringify(value)}`);
+}
+
+/** Like shell command substitution, drops trailing newlines so a file matches inline text. */
+async function readDescriptionFile(path: string): Promise<string> {
+	try {
+		return (await readFile(path, "utf8")).replace(/(?:\r?\n)+$/, "");
+	} catch (error) {
+		throw new Error(
+			`Could not read --description-file "${path}": ${(error as Error).message}`,
+		);
+	}
+}
+
+async function withDescriptionFile<
+	Options extends { description?: string; descriptionFile?: string },
+>(options: Options): Promise<Options> {
+	if (options.descriptionFile === undefined) return options;
+	return {
+		...options,
+		description: await readDescriptionFile(options.descriptionFile),
+	};
 }
 
 async function runBuildWait(
@@ -227,7 +249,7 @@ async function runPullRequestCommand(
 			return;
 		}
 		case "create": {
-			const pr = await pullRequests.create(options);
+			const pr = await pullRequests.create(await withDescriptionFile(options));
 			console.log(`Created PR #${pr.pullRequestId}: ${pr.title}`);
 			console.log(pullRequestWebUrl(ctx, pr.pullRequestId));
 			return;
@@ -247,7 +269,10 @@ async function runPullRequestCommand(
 		case "diff":
 			return runPullRequestDiff(options, pullRequests, diffs, lastReviewOf);
 		case "edit": {
-			const prId = await pullRequests.edit(options.pr, options);
+			const prId = await pullRequests.edit(
+				options.pr,
+				await withDescriptionFile(options),
+			);
 			console.log(`Updated PR #${prId}.`);
 			console.log(pullRequestWebUrl(ctx, prId));
 			return;
