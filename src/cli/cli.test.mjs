@@ -297,6 +297,45 @@ test("help does not mask malformed command-like invocations", () => {
 	}
 });
 
+test("--description-file is parsed for pr create and pr edit and excludes --description", () => {
+	assert.equal(
+		parseOptions([
+			"pr",
+			"create",
+			"--title",
+			"T",
+			"--description-file",
+			"pr.md",
+		]).descriptionFile,
+		"pr.md",
+	);
+	assert.equal(
+		parseOptions(["pr", "edit", "--description-file", "pr.md"]).descriptionFile,
+		"pr.md",
+	);
+	for (const command of [["create", "--title", "T"], ["edit"]]) {
+		assertUsageError(
+			runCli(
+				"pr",
+				...command,
+				"--description",
+				"x",
+				"--description-file",
+				"pr.md",
+			),
+			"Error: --description and --description-file cannot be used together",
+		);
+		assertUsageError(
+			runCli("pr", ...command, "--description-file="),
+			"Error: --description-file must not be empty",
+		);
+	}
+	assertUsageError(
+		runCli("pr", "show", "--description-file", "pr.md"),
+		'Error: --description-file is not valid for "pr show"',
+	);
+});
+
 test("no command is a usage error instead of defaulting to comment list", () => {
 	assertUsageError(runCli(), "Error: a resource and command are required");
 	assertResourceUsageError(
@@ -806,7 +845,7 @@ test("required command options are validated in dependency order", () => {
 test("pr edit requires an explicit change and supports setting or clearing draft", () => {
 	assertUsageError(
 		runCli("pr", "edit"),
-		'Error: --description, --target, --draft, --no-draft, --image, --remove-image, --reviewer, or --remove-reviewer is required for "pr edit"',
+		'Error: --description, --description-file, --target, --draft, --no-draft, --image, --remove-image, --reviewer, or --remove-reviewer is required for "pr edit"',
 	);
 	assertUsageError(
 		runCli("pr", "edit", "--target", ""),
@@ -1088,6 +1127,7 @@ test("parsing returns command options with typed values and defaults", () => {
 				command: "create",
 				title: "A well-known title",
 				description: undefined,
+				descriptionFile: undefined,
 				sourceBranch: undefined,
 				targetBranch: undefined,
 				draft: false,
@@ -1118,6 +1158,7 @@ test("parsing returns command options with typed values and defaults", () => {
 				command: "create",
 				title: "A=B",
 				description: "-",
+				descriptionFile: undefined,
 				sourceBranch: "feature/a",
 				targetBranch: "main",
 				draft: true,
@@ -1142,6 +1183,7 @@ test("parsing returns command options with typed values and defaults", () => {
 				command: "edit",
 				pr: 7,
 				description: "",
+				descriptionFile: undefined,
 				target: undefined,
 				draft: undefined,
 				images: ["new.png"],
@@ -1157,6 +1199,7 @@ test("parsing returns command options with typed values and defaults", () => {
 				command: "edit",
 				pr: undefined,
 				description: undefined,
+				descriptionFile: undefined,
 				target: undefined,
 				draft: true,
 				images: undefined,
@@ -1172,6 +1215,7 @@ test("parsing returns command options with typed values and defaults", () => {
 				command: "edit",
 				pr: undefined,
 				description: undefined,
+				descriptionFile: undefined,
 				target: undefined,
 				draft: false,
 				images: undefined,
@@ -1187,6 +1231,7 @@ test("parsing returns command options with typed values and defaults", () => {
 				command: "edit",
 				pr: undefined,
 				description: undefined,
+				descriptionFile: undefined,
 				target: "main",
 				draft: undefined,
 				images: undefined,
