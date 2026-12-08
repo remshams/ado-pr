@@ -940,13 +940,11 @@ test("pr edit trims a --description-file with a long newline run before text pro
 	const cwd = createRepo(t);
 	const path = join(cwd, "description.md");
 	writeFileSync(path, `${"\n".repeat(200_000)}x`);
-	const started = Date.now();
 	const result = runPr(
 		t,
 		["pr", "edit", "--pr", "42", "--description-file", path],
-		{ cwd, responses: [] },
+		{ cwd, responses: [], timeout: 5_000 },
 	);
-	assert.ok(Date.now() - started < 5_000);
 	assert.equal(result.status, 1);
 	assert.deepEqual(result.calls, []);
 	assert.match(
