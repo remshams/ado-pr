@@ -422,10 +422,10 @@ async function runCommentCommand(
 				return;
 			}
 			if (commentThreads.length === 0) {
-				console.log(`No matching comment threads on PR #${prId}.`);
+				console.log(`No matching review threads on PR #${prId}.`);
 				return;
 			}
-			console.log(`Comment threads on PR #${prId}:\n`);
+			console.log(`Review threads on PR #${prId}:\n`);
 			console.log(
 				commentThreads
 					.map((thread) => threads.format(thread, prId))
@@ -444,7 +444,7 @@ async function runCommentCommand(
 				(message) => threads.comment(prId, message, location),
 			);
 			console.log(
-				`Posted new comment thread ${thread.id} on PR #${prId}${note}.`,
+				`Posted new review thread ${thread.id} on PR #${prId}${note}.`,
 			);
 			console.log(threads.webUrl(prId, thread.id));
 			return;
@@ -458,7 +458,7 @@ async function runCommentCommand(
 					threads.reply(prId, options.thread, message, options.status),
 			);
 			console.log(
-				`Posted reply to thread ${options.thread} on PR #${prId}${note}${markedSuffix(options.status)}.`,
+				`Posted reply to review thread ${options.thread} on PR #${prId}${note}${markedSuffix(options.status)}.`,
 			);
 			return;
 		}
@@ -470,27 +470,27 @@ async function runCommentCommand(
 				options.message,
 			);
 			console.log(
-				`Edited comment ${options.comment} in thread ${options.thread} on PR #${prId}.`,
+				`Edited comment ${options.comment} in review thread ${options.thread} on PR #${prId}.`,
 			);
 			return;
 		}
 		case "delete": {
 			await threads.delete(prId, options.thread, options.comment);
 			console.log(
-				`Deleted comment ${options.comment} from thread ${options.thread} on PR #${prId}.`,
+				`Deleted comment ${options.comment} from review thread ${options.thread} on PR #${prId}.`,
 			);
 			return;
 		}
 		case "resolve": {
 			await threads.resolve(prId, options.thread, options.status);
 			console.log(
-				`Marked thread ${options.thread} on PR #${prId} as ${options.status}.`,
+				`Marked review thread ${options.thread} on PR #${prId} as ${options.status}.`,
 			);
 			return;
 		}
 		case "reopen": {
 			await threads.reopen(prId, options.thread);
-			console.log(`Reopened thread ${options.thread} on PR #${prId}.`);
+			console.log(`Reopened review thread ${options.thread} on PR #${prId}.`);
 			return;
 		}
 		case "batch": {

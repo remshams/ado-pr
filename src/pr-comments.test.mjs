@@ -141,7 +141,7 @@ test("list auto-resolves the branch PR before fetching threads and handles an em
 			body: null,
 		},
 	]);
-	assert.equal(result.stdout, "No matching comment threads on PR #73.\n");
+	assert.equal(result.stdout, "No matching review threads on PR #73.\n");
 });
 
 test("list prints representative nonempty text output", (t) => {
@@ -179,7 +179,7 @@ test("list prints representative nonempty text output", (t) => {
 	]);
 	assert.equal(
 		result.stdout,
-		`Comment threads on PR #42:\n\n` +
+		`Review threads on PR #42:\n\n` +
 			`### Review thread 9 — General (not tied to a file/line) [active]\n` +
 			`${webBase}/42?discussionId=9\n` +
 			`- **Ada** (comment 1): Looks good\n\n` +
@@ -214,7 +214,7 @@ test("comment dispatches a general top-level thread", (t) => {
 	]);
 	assert.equal(
 		result.stdout,
-		`Posted new comment thread 31 on PR #42.\n${webBase}/42?discussionId=31\n`,
+		`Posted new review thread 31 on PR #42.\n${webBase}/42?discussionId=31\n`,
 	);
 });
 
@@ -287,7 +287,7 @@ test("comment resolves and dispatches an anchored top-level thread", (t) => {
 	]);
 	assert.equal(
 		result.stdout,
-		`Posted new comment thread 32 on PR #42.\n${webBase}/42?discussionId=32\n`,
+		`Posted new review thread 32 on PR #42.\n${webBase}/42?discussionId=32\n`,
 	);
 });
 
@@ -343,7 +343,7 @@ test("comment create uploads the attachment and appends its link to the thread",
 	]);
 	assert.equal(
 		result.stdout,
-		`Posted new comment thread 33 on PR #42 with attachment log.txt.\n${webBase}/42?discussionId=33\n`,
+		`Posted new review thread 33 on PR #42 with attachment log.txt.\n${webBase}/42?discussionId=33\n`,
 	);
 });
 
@@ -384,7 +384,7 @@ test("comment reply uploads the attachment under --attachment-name and appends i
 	]);
 	assert.equal(
 		result.stdout,
-		`Posted reply to thread 8 on PR #42 with attachment log.txt.\n`,
+		`Posted reply to review thread 8 on PR #42 with attachment log.txt.\n`,
 	);
 });
 
@@ -443,7 +443,7 @@ test("comment create uploads first, then anchors the thread and appends the link
 	});
 	assert.equal(
 		result.stdout,
-		`Posted new comment thread 34 on PR #42 with attachment log.txt.\n${webBase}/42?discussionId=34\n`,
+		`Posted new review thread 34 on PR #42 with attachment log.txt.\n${webBase}/42?discussionId=34\n`,
 	);
 });
 
@@ -492,7 +492,7 @@ test("comment reply combines --attachment with --status", (t) => {
 	]);
 	assert.equal(
 		result.stdout,
-		"Posted reply to thread 8 on PR #42 with attachment log.txt and marked it as fixed.\n",
+		"Posted reply to review thread 8 on PR #42 with attachment log.txt and marked it as fixed.\n",
 	);
 });
 
@@ -729,7 +729,7 @@ test("reply dispatches to the selected thread", (t) => {
 			body: JSON.stringify({ content: "Reply text" }),
 		},
 	]);
-	assert.equal(result.stdout, "Posted reply to thread 8 on PR #42.\n");
+	assert.equal(result.stdout, "Posted reply to review thread 8 on PR #42.\n");
 });
 
 test("edit dispatches a comment content update and prints success", (t) => {
@@ -762,7 +762,10 @@ test("edit dispatches a comment content update and prints success", (t) => {
 			body: { content: "Revised text" },
 		},
 	]);
-	assert.equal(result.stdout, "Edited comment 3 in thread 8 on PR #42.\n");
+	assert.equal(
+		result.stdout,
+		"Edited comment 3 in review thread 8 on PR #42.\n",
+	);
 });
 
 test("delete dispatches a bodyless comment deletion and prints success", (t) => {
@@ -784,7 +787,10 @@ test("delete dispatches a bodyless comment deletion and prints success", (t) => 
 			body: null,
 		},
 	]);
-	assert.equal(result.stdout, "Deleted comment 3 from thread 8 on PR #42.\n");
+	assert.equal(
+		result.stdout,
+		"Deleted comment 3 from review thread 8 on PR #42.\n",
+	);
 });
 
 test("resolve dispatches a fixed status update to the selected thread", (t) => {
@@ -806,7 +812,7 @@ test("resolve dispatches a fixed status update to the selected thread", (t) => {
 			body: JSON.stringify({ status: "fixed" }),
 		},
 	]);
-	assert.equal(result.stdout, "Marked thread 9 on PR #42 as fixed.\n");
+	assert.equal(result.stdout, "Marked review thread 9 on PR #42 as fixed.\n");
 });
 
 for (const [command, flags, status, confirmation] of [
@@ -814,9 +820,9 @@ for (const [command, flags, status, confirmation] of [
 		"resolve",
 		["--status", "wontFix"],
 		"wontFix",
-		"Marked thread 9 on PR #42 as wontFix.",
+		"Marked review thread 9 on PR #42 as wontFix.",
 	],
-	["reopen", [], "active", "Reopened thread 9 on PR #42."],
+	["reopen", [], "active", "Reopened review thread 9 on PR #42."],
 ]) {
 	test(`comment ${command} dispatches ${status}`, (t) => {
 		const cwd = createRepo(t);
@@ -874,7 +880,7 @@ test("reply --status posts the reply, then sets the thread status", (t) => {
 	]);
 	assert.equal(
 		result.stdout,
-		"Posted reply to thread 9 on PR #42 and marked it as byDesign.\n",
+		"Posted reply to review thread 9 on PR #42 and marked it as byDesign.\n",
 	);
 });
 
