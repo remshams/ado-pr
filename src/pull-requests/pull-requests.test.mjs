@@ -114,6 +114,16 @@ describe("pull request listing, resolution, creation, and updates", () => {
 		);
 		assert.equal(calls.length, 0);
 	});
+	test("reads the attachment file before resolving the branch pull request", async (t) => {
+		const { service, calls } = createService(t, [], async () =>
+			assert.fail("Unexpected current branch lookup"),
+		);
+		await assert.rejects(
+			service.attach(undefined, join(tmpdir(), "ado-pr-missing", "trace.bin")),
+			{ code: "ENOENT" },
+		);
+		assert.equal(calls.length, 0);
+	});
 	test("suggests a generic name when Azure rejects a .txt attachment", async (t) => {
 		const { service } = createService(t, [
 			{
