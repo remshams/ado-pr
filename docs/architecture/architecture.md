@@ -6,19 +6,24 @@ and reports a pull request's state in one call. It runs from source on Node >= 2
 with native type stripping and no build step
 ([ADR 0005](adr/0005-run-typescript-directly.md)). Code is organised by feature with
 enforced dependency rules ([ADR 0002](adr/0002-organise-code-by-feature.md)) and
-kept small ([ADR 0003](adr/0003-keep-the-tool-small.md)).
+kept small ([ADR 0003](adr/0003-keep-the-tool-small.md)). Identifiers are parsed
+once into value types and known states are union types
+([ADR 0010](adr/0010-parse-identifiers-once-and-type-known-states.md)).
 
 ## Domain language
 
 - **Pull request**: an Azure Repos pull request from a source branch into a target
   branch. Commands find it by ID or from the current branch.
+- **Branch ref**: a full Git ref such as `refs/heads/main`. A plain branch name
+  becomes a branch ref once, where it enters the tool (`BranchRef`).
 - **PR head**: the newest source commit of a pull request
-  (`lastMergeSourceCommit`).
+  (`lastMergeSourceCommit`, typed `HeadCommitId`).
 - **Merge commit**: the commit Azure creates by merging the PR head into the target
-  branch (`lastMergeCommit`). It changes when either branch moves.
+  branch (`lastMergeCommit`, typed `MergeCommitId`). It changes when either branch
+  moves. The two commit ID types can't be swapped.
 - **Iteration**: one pushed version of a pull request. `pr diff` compares iterations.
 - **Review thread**: a discussion on a pull request, optionally anchored to a file
-  and line, with a status such as active or fixed.
+  and line, with a status such as active or fixed (`ReviewThreadStatus`).
 - **Comment**: one message in a review thread.
 - **Build pipeline**: an Azure Pipelines definition. A build policy names the
   build pipeline that validates pull requests into a branch.
@@ -52,27 +57,30 @@ flowchart TD
 ## Modules and dependencies
 
 - `src/shared/`: Azure HTTP access, URL helpers, Git repository context, safe JSON
-  formatting for stdout, the terminal control sanitizer and the command contracts and
-  types that several modules use.
+  formatting for stdout, the terminal control sanitizer, the `BranchRef` type, the
+  case-insensitive matcher for known values, and the command contracts and types
+  that several modules use.
 - `src/pull-requests/`: finding, listing, creating, editing and completing pull
   requests, including generic attachment uploads, description images and reviewers.
-  It sets the user's vote and abandons or reactivates a pull request. An application
-  service completes a pull request at the head commit it just read, or only sets
+  It sets the user's vote and abandons or reactivates a pull request. `completion.ts`
+  completes a pull request at the head commit it just read, or only sets
   auto-complete. It keeps completion options set earlier, leaves policy checks to
   Azure and points to `pr status` when Azure rejects the request or the merge fails.
-  It also reads pull request diffs: an anti-corruption layer maps Azure iteration
-  changes, file diffs and file content to line blocks, and a separate domain service
-  formats those blocks as a size-limited unified diff or lists their changed lines
-  for JSON.
+  It also reads pull request diffs: `diff.ts` maps Azure iteration changes, file
+  diffs and file content to line blocks, and `unified-diff.ts` formats those blocks
+  as a size-limited unified diff or lists their changed lines for JSON. It owns the
+  pull request state, merge status, reviewer vote and commit ID types.
 - `src/comments/`: review threads and comments, file and line anchors, and batch
   operations read from stdin. It also finds the user's last comment or vote in the
   threads for `pr diff --since-last-review`.
 - `src/builds/`: PR validation builds: listing, queueing, diagnostics and logs,
-  retries and waiting for completion. `builds.ts` wires the build service from the
-  anti-corruption layer `azure-builds.ts`, the domain services `head-builds.ts` and
-  `diagnosis.ts`, the application services `wait.ts` and `queue.ts`, and the text
-  output in `format.ts`.
-- `src/status/`: the `pr status` application service. It combines the pull request,
+  retries and waiting for completion. `builds.ts` wires the build service from
+  `azure-builds.ts`, which reads and checks Azure build responses and owns the build
+  status and result types; `head-builds.ts`, which picks the build that validates
+  the PR head; `diagnosis.ts`, which finds the failed timeline records; `wait.ts`,
+  which polls a build until it finishes; `queue.ts`, which queues or requeues
+  builds; and the text output in `format.ts`.
+- `src/status/`: runs `pr status`. It combines the pull request,
   the build validating its head, review threads, the latest iteration, merge
   conflicts and blocking policies into one report, and owns the best-effort Copilot
   review matching.
@@ -90,7 +98,7 @@ title: Modules of the ado-pr CLI
 flowchart TD
     entry["entrypoint<br>src/pr.ts<br>Wires modules, dispatches commands, writes output"]:::module
     cli["cli<br>src/cli/<br>Arguments, validation, help and PAT lookup"]:::module
-    status["status<br>src/status/<br>pr status application service"]:::module
+    status["status<br>src/status/<br>Runs pr status"]:::module
     builds["builds<br>src/builds/<br>PR validation builds"]:::module
     prs["pull-requests<br>src/pull-requests/<br>Pull requests, diffs and attachments"]:::module
     comments["comments<br>src/comments/<br>Review threads and comments"]:::module
@@ -160,7 +168,7 @@ sequenceDiagram
     else failure
         Shared--xFeature: classified, redacted error
     end
-    Feature-->>Entry: domain result or error
+    Feature-->>Entry: result or error
     Entry-->>Agent: stdout result or stderr error, exit code
 ```
 
@@ -282,9 +290,9 @@ JSON adds `association` and `current` to each build and `hiddenBuilds` to the re
 `pr status` prints one human report, or with `--json` the same fields as one JSON
 document. It reads the PR, the validating build, all threads, the latest iteration,
 the conflict list only when `mergeStatus` is `conflicts`, and the policy
-evaluations, one request after another. The result is a domain value, not the raw Azure
+evaluations, one request after another. The result is a report of its own, not the raw Azure
 objects: id, title, state, draft, URL, head and merge commit, iteration, build,
-Copilot activity, unresolved thread count, merge status, conflicts, blocking
+Copilot activity, unresolved review thread count, merge status, conflicts, blocking
 policies and reviewers with vote and required flag. The builds module exposes the
 policy evaluation lookup it already uses for `build queue --pr` and marks an
 evaluation satisfied when it is approved or not applicable. Status keeps the
