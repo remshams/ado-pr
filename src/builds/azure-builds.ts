@@ -11,11 +11,7 @@ import {
 	isAzureRequestError,
 	orgProjectUrl,
 } from "../shared/azure.ts";
-import {
-	type BranchRef,
-	pullRequestMergeRef,
-	toBranchRef,
-} from "../shared/branch-ref.ts";
+import { type BranchRef, pullRequestMergeRef } from "../shared/branch-ref.ts";
 import { findKnownValue } from "../shared/known-values.ts";
 import type { AzureDevOpsRepoContext } from "../shared/lib.ts";
 import { stripTerminalControls } from "../shared/terminal.ts";
@@ -265,9 +261,11 @@ export function validatePullRequest(
 		describeField(context, "pullRequestId"),
 	);
 	const title = requireString(value.title, describeField(context, "title"));
-	const sourceBranch = toBranchRef(
-		requireString(value.sourceRefName, describeField(context, "sourceRefName")),
-	);
+	// Azure returns a full ref here, so it is kept as sent.
+	const sourceBranch = requireString(
+		value.sourceRefName,
+		describeField(context, "sourceRefName"),
+	) as BranchRef;
 	const repository = requireObject(
 		value.repository,
 		describeField(context, "repository"),
