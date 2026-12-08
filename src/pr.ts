@@ -51,10 +51,17 @@ function assertNever(value: never): never {
 	throw new Error(`Unhandled command: ${JSON.stringify(value)}`);
 }
 
+/** Drops trailing LF and CRLF line ends in one backward pass. */
+function dropTrailingNewlines(text: string): string {
+	let end = text.length;
+	while (text[end - 1] === "\n") end -= text[end - 2] === "\r" ? 2 : 1;
+	return text.slice(0, end);
+}
+
 /** Like shell command substitution, drops trailing newlines so a file matches inline text. */
 async function readDescriptionFile(path: string): Promise<string> {
 	try {
-		return (await readFile(path, "utf8")).replace(/(?:\r?\n)+$/, "");
+		return dropTrailingNewlines(await readFile(path, "utf8"));
 	} catch (error) {
 		throw new Error(
 			`Could not read --description-file "${path}": ${(error as Error).message}`,

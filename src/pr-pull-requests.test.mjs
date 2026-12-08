@@ -909,6 +909,52 @@ test("pr create and pr edit read the description from --description-file", (t) =
 	]);
 });
 
+test("pr edit drops trailing CRLF and LF line ends from --description-file", (t) => {
+	const cwd = createRepo(t);
+	const path = join(cwd, "description.md");
+	writeFileSync(path, "\r\nFirst\r\n\nSecond\r\n\n\r\n");
+	const result = runPr(
+		t,
+		["pr", "edit", "--pr", "42", "--description-file", path],
+		{
+			cwd,
+			responses: [
+				{
+					json: {
+						pullRequestId: 42,
+						title: "Updated PR",
+						sourceRefName: "refs/heads/feature/dispatch",
+					},
+				},
+			],
+		},
+	);
+	assertSucceeded(result);
+	assert.equal(
+		JSON.parse(result.calls[0].body).description,
+		"\r\nFirst\r\n\nSecond",
+	);
+});
+
+test("pr edit trims a --description-file with a long newline run before text promptly", (t) => {
+	const cwd = createRepo(t);
+	const path = join(cwd, "description.md");
+	writeFileSync(path, `${"\n".repeat(200_000)}x`);
+	const started = Date.now();
+	const result = runPr(
+		t,
+		["pr", "edit", "--pr", "42", "--description-file", path],
+		{ cwd, responses: [] },
+	);
+	assert.ok(Date.now() - started < 5_000);
+	assert.equal(result.status, 1);
+	assert.deepEqual(result.calls, []);
+	assert.match(
+		result.stderr,
+		/Pull request description exceeds Azure DevOps' 4,000-character limit \(received 200001 characters\)/,
+	);
+});
+
 test("pr edit reports an unreadable --description-file before any Azure request", (t) => {
 	const cwd = createRepo(t);
 	const path = join(cwd, "missing.md");
