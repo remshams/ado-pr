@@ -88,6 +88,12 @@ export const FLAG_DEFINITIONS = {
 		description:
 			"Pull request description (maximum 4,000 characters). Empty clears it.",
 	},
+	"description-file": {
+		kind: "string",
+		usage: "--description-file <path>",
+		description:
+			"Read the pull request description from a file, without trailing newlines. Cannot be combined with --description.",
+	},
 	image: {
 		kind: "repeatableString",
 		usage: "--image <path>",
@@ -316,6 +322,7 @@ export type BatchFieldName = keyof typeof BATCH_FIELD_DEFINITIONS;
 export type CommandValidationRule =
 	| "pullRequestList"
 	| "pullRequestEdit"
+	| "pullRequestDescription"
 	| "pullRequestDiff"
 	| "commentLocation"
 	| "commentAttachment"
@@ -391,12 +398,13 @@ export const COMMAND_REGISTRY = defineCommandRegistry({
 		resource: "pr",
 		command: "create",
 		usage:
-			'pr create --title "..." [--description "..."] [--source <branch>] [--target <branch>] [--draft] [--image <path>]... [--reviewer <email-or-display-name>]...',
+			'pr create --title "..." [--description "..." | --description-file <path>] [--source <branch>] [--target <branch>] [--draft] [--image <path>]... [--reviewer <email-or-display-name>]...',
 		summary:
 			"Create a pull request, optionally uploading images and adding reviewers.",
 		flags: [
 			"title",
 			"description",
+			"description-file",
 			"source",
 			"target",
 			"draft",
@@ -404,16 +412,18 @@ export const COMMAND_REGISTRY = defineCommandRegistry({
 			"reviewer",
 		],
 		requiredFlags: ["title"],
+		validationRules: ["pullRequestDescription"],
 	},
 	"pr.edit": {
 		resource: "pr",
 		command: "edit",
 		usage:
-			'pr edit [--description "..."] [--target <branch>] [--draft | --no-draft] [--image <path>]... [--remove-image <filename>]... [--reviewer <email-or-display-name>]... [--remove-reviewer <email-or-display-name>]... [--pr <id>]',
+			'pr edit [--description "..." | --description-file <path>] [--target <branch>] [--draft | --no-draft] [--image <path>]... [--remove-image <filename>]... [--reviewer <email-or-display-name>]... [--remove-reviewer <email-or-display-name>]... [--pr <id>]',
 		summary: "Change PR fields, target branch, images, and/or reviewers.",
 		flags: [
 			"pr",
 			"description",
+			"description-file",
 			"target",
 			"draft",
 			"no-draft",
@@ -422,7 +432,7 @@ export const COMMAND_REGISTRY = defineCommandRegistry({
 			"reviewer",
 			"remove-reviewer",
 		],
-		validationRules: ["pullRequestEdit"],
+		validationRules: ["pullRequestEdit", "pullRequestDescription"],
 	},
 	"pr.complete": {
 		resource: "pr",
