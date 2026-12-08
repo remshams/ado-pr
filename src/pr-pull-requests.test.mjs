@@ -43,7 +43,7 @@ test("pr attach uploads a file and prints its URL and Markdown link", (t) => {
 
 test("pr attach reports Azure's rejection body and suggests --name", (t) => {
 	const cwd = createRepo(t);
-	const path = join(cwd, "change.patch");
+	const path = join(cwd, "trace.bin");
 	writeFileSync(path, "patch bytes");
 	const result = runPr(t, ["pr", "attach", path, "--pr", "42"], {
 		cwd,
@@ -58,7 +58,23 @@ test("pr attach reports Azure's rejection body and suggests --name", (t) => {
 	assert.equal(result.status, 1);
 	assert.match(
 		result.stderr,
-		/400 Bad Request[\s\S]*Unsupported file type[\s\S]*--name "attachment.txt"/,
+		/400 Bad Request[\s\S]*Unsupported file type[\s\S]*--name "trace.bin.txt"/,
+	);
+});
+
+test("pr attach rejects a .patch file before any Azure request", (t) => {
+	const cwd = createRepo(t);
+	const path = join(cwd, "change.patch");
+	writeFileSync(path, "patch bytes");
+	const result = runPr(t, ["pr", "attach", path, "--pr", "42"], {
+		cwd,
+		responses: [],
+	});
+	assert.equal(result.status, 1);
+	assert.deepEqual(result.calls, []);
+	assert.equal(
+		result.stderr,
+		'Azure DevOps rejects ".patch" attachments. Rename the file with --name, for example --name "change.patch.txt".\n',
 	);
 });
 
