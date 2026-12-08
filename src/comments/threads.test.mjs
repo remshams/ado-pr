@@ -277,7 +277,7 @@ test.describe("threads", () => {
 
 		assert.equal(
 			threads.format(value, prId),
-			`### Thread 7 — General (not tied to a file/line) [active]\n${webBase}?discussionId=7\n- **unknown** (comment 70): Please explain this.`,
+			`### Review thread 7 — General (not tied to a file/line) [active]\n${webBase}?discussionId=7\n- **unknown** (comment 70): Please explain this.`,
 		);
 	});
 
@@ -304,11 +304,11 @@ test.describe("threads", () => {
 
 		assert.equal(
 			threads.format(single, prId),
-			`### Thread 8 — /src/single.ts:5 [pending]\n${webBase}?discussionId=8\n- **User 8** (comment 8): comment 8`,
+			`### Review thread 8 — /src/single.ts:5 [pending]\n${webBase}?discussionId=8\n- **User 8** (comment 8): comment 8`,
 		);
 		assert.equal(
 			threads.format(range, prId),
-			`### Thread 9 — /src/range.ts:20-24 [fixed]\n${webBase}?discussionId=9\n- **User 9** (comment 9): comment 9`,
+			`### Review thread 9 — /src/range.ts:20-24 [fixed]\n${webBase}?discussionId=9\n- **User 9** (comment 9): comment 9`,
 		);
 	});
 
@@ -339,7 +339,7 @@ test.describe("threads", () => {
 
 		assert.equal(
 			threadService.formatSummary(values, prId),
-			`| Thread | Location | Status | Link |\n` +
+			`| Review thread | Location | Status | Link |\n` +
 				`| --- | --- | --- | --- |\n` +
 				`| 1 | General (not tied to a file/line) | active | [Open](${webBase}?discussionId=1) |\n` +
 				`| 2 | /src/file-only.ts | active | [Open](${webBase}?discussionId=2) |\n` +
@@ -497,7 +497,7 @@ test.describe("threads", () => {
 				assert.ok(error instanceof ReplyStatusError);
 				assert.match(
 					error.message,
-					/^Reply posted to thread 17, but setting its status to fixed failed: /,
+					/^Reply posted to review thread 17, but setting its status to fixed failed: /,
 				);
 				return true;
 			},

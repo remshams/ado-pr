@@ -244,7 +244,7 @@ export function createThreadService({
 			await setStatus(prId, threadId, status);
 		} catch (error) {
 			throw new ReplyStatusError(
-				`Reply posted to thread ${threadId}, but setting its status to ${status} failed: ${(error as Error).message}`,
+				`Reply posted to review thread ${threadId}, but setting its status to ${status} failed: ${(error as Error).message}`,
 				{ cause: error },
 			);
 		}
@@ -296,7 +296,7 @@ export function createThreadService({
 
 	function format(thread: CommentThread, prId: number): string {
 		const lines = [
-			`### Thread ${thread.id} — ${formatLocation(thread.threadContext)} [${thread.status ?? "active"}]`,
+			`### Review thread ${thread.id} — ${formatLocation(thread.threadContext)} [${thread.status ?? "active"}]`,
 			webUrl(prId, thread.id),
 		];
 		for (const comment of thread.comments.filter(isRealComment)) {
@@ -310,7 +310,7 @@ export function createThreadService({
 	/** Compact index of all threads, meant as a quick-scan summary below the full detail above. */
 	function formatSummary(threads: CommentThread[], prId: number): string {
 		const header =
-			"| Thread | Location | Status | Link |\n| --- | --- | --- | --- |";
+			"| Review thread | Location | Status | Link |\n| --- | --- | --- | --- |";
 		const rows = threads.map(
 			(thread) =>
 				`| ${thread.id} | ${formatLocation(thread.threadContext)} | ${thread.status ?? "active"} | [Open](${webUrl(prId, thread.id)}) |`,

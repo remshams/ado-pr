@@ -210,31 +210,31 @@ async function executeBatchOperation(
 			const location = toCommentLocation(op);
 			const thread = await threads.comment(prId, op.message, location);
 			const url = threads.webUrl(prId, thread.id);
-			return `posted new comment thread ${thread.id} on PR #${prId} (${url})`;
+			return `posted new review thread ${thread.id} on PR #${prId} (${url})`;
 		}
 		case "comment.reply": {
 			const status = op.status as ResolvedStatus | undefined;
 			await threads.reply(prId, op.thread, op.message, status);
 			return status
-				? `posted reply to thread ${op.thread} on PR #${prId} and marked it as ${status}`
-				: `posted reply to thread ${op.thread} on PR #${prId}`;
+				? `posted reply to review thread ${op.thread} on PR #${prId} and marked it as ${status}`
+				: `posted reply to review thread ${op.thread} on PR #${prId}`;
 		}
 		case "comment.edit": {
 			await threads.edit(prId, op.thread, op.comment, op.message);
-			return `edited comment ${op.comment} in thread ${op.thread} on PR #${prId}`;
+			return `edited comment ${op.comment} in review thread ${op.thread} on PR #${prId}`;
 		}
 		case "comment.delete": {
 			await threads.delete(prId, op.thread, op.comment);
-			return `deleted comment ${op.comment} from thread ${op.thread} on PR #${prId}`;
+			return `deleted comment ${op.comment} from review thread ${op.thread} on PR #${prId}`;
 		}
 		case "comment.resolve": {
 			const status = (op.status as ResolvedStatus | undefined) ?? "fixed";
 			await threads.resolve(prId, op.thread, status);
-			return `marked thread ${op.thread} on PR #${prId} as ${status}`;
+			return `marked review thread ${op.thread} on PR #${prId} as ${status}`;
 		}
 		case "comment.reopen": {
 			await threads.reopen(prId, op.thread);
-			return `reopened thread ${op.thread} on PR #${prId}`;
+			return `reopened review thread ${op.thread} on PR #${prId}`;
 		}
 	}
 }

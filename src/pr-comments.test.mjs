@@ -180,11 +180,11 @@ test("list prints representative nonempty text output", (t) => {
 	assert.equal(
 		result.stdout,
 		`Comment threads on PR #42:\n\n` +
-			`### Thread 9 — General (not tied to a file/line) [active]\n` +
+			`### Review thread 9 — General (not tied to a file/line) [active]\n` +
 			`${webBase}/42?discussionId=9\n` +
 			`- **Ada** (comment 1): Looks good\n\n` +
 			`---\n\nSummary:\n\n` +
-			`| Thread | Location | Status | Link |\n` +
+			`| Review thread | Location | Status | Link |\n` +
 			`| --- | --- | --- | --- |\n` +
 			`| 9 | General (not tied to a file/line) | active | [Open](${webBase}/42?discussionId=9) |\n`,
 	);
@@ -534,7 +534,7 @@ test("comment reply reports a posted reply when the status update fails after an
 	assert.equal(result.calls.length, 3);
 	assert.match(
 		result.stderr,
-		/Reply posted to thread 8, but setting its status to fixed failed: [\s\S]*500 Internal Server Error/,
+		/Reply posted to review thread 8, but setting its status to fixed failed: [\s\S]*500 Internal Server Error/,
 	);
 	assert.match(
 		result.stderr,
@@ -847,7 +847,7 @@ test("reply --status reports the posted reply when the status update fails", (t)
 	assert.equal(result.stdout, "");
 	assert.match(
 		result.stderr,
-		/Reply posted to thread 9, but setting its status to fixed failed: /,
+		/Reply posted to review thread 9, but setting its status to fixed failed: /,
 	);
 });
 
@@ -889,9 +889,9 @@ test("batch dispatches reply and resolve statuses and reopen", (t) => {
 	]);
 	assert.equal(
 		result.stdout,
-		"[1/3] comment.reply: posted reply to thread 8 on PR #42 and marked it as closed\n" +
-			"[2/3] comment.resolve: marked thread 9 on PR #42 as wontFix\n" +
-			"[3/3] comment.reopen: reopened thread 10 on PR #77\n",
+		"[1/3] comment.reply: posted reply to review thread 8 on PR #42 and marked it as closed\n" +
+			"[2/3] comment.resolve: marked review thread 9 on PR #42 as wontFix\n" +
+			"[3/3] comment.reopen: reopened review thread 10 on PR #77\n",
 	);
 });
 
@@ -949,11 +949,11 @@ test("batch reads stdin and dispatches operations in order with per-operation PR
 	]);
 	assert.equal(
 		result.stdout,
-		`[1/5] comment.create: posted new comment thread 51 on PR #42 (${webBase}/42?discussionId=51)\n` +
-			`[2/5] comment.reply: posted reply to thread 8 on PR #77\n` +
-			`[3/5] comment.edit: edited comment 3 in thread 9 on PR #42\n` +
-			`[4/5] comment.delete: deleted comment 4 from thread 10 on PR #42\n` +
-			`[5/5] comment.resolve: marked thread 11 on PR #42 as fixed\n`,
+		`[1/5] comment.create: posted new review thread 51 on PR #42 (${webBase}/42?discussionId=51)\n` +
+			`[2/5] comment.reply: posted reply to review thread 8 on PR #77\n` +
+			`[3/5] comment.edit: edited comment 3 in review thread 9 on PR #42\n` +
+			`[4/5] comment.delete: deleted comment 4 from review thread 10 on PR #42\n` +
+			`[5/5] comment.resolve: marked review thread 11 on PR #42 as fixed\n`,
 	);
 });
 
