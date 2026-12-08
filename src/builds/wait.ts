@@ -4,13 +4,20 @@ import {
 	isAzureRequestError,
 } from "../shared/azure.ts";
 import {
+	findPullRequestState,
+	sameCommit,
+} from "../pull-requests/pull-requests.ts";
+import {
 	type AzureBuild,
 	assertFetchedBuild,
 	assertRequestedBuildId,
 	type BuildDependencies,
+	type BuildResult,
+	type BuildStatus,
 	buildBaseUrl,
 	display,
-	equalsIdentifier,
+	findBuildResult,
+	findBuildStatus,
 	MAX_JSON_RESPONSE_BYTES,
 	normalized,
 	READ_TIMEOUT_MS,
@@ -48,18 +55,18 @@ const WAIT_FOR_BUILD_MS = WAIT_FOR_BUILD_MINUTES * 60_000;
 const MAX_CONSECUTIVE_TRANSIENT_FAILURES = 3;
 const MAX_WAIT_ERROR_LENGTH = 4_096;
 
-const WAITING_BUILD_STATUSES = new Set([
-	"notstarted",
-	"inprogress",
+const WAITING_BUILD_STATUSES = new Set<BuildStatus | undefined>([
+	"notStarted",
+	"inProgress",
 	"cancelling",
 	"postponed",
 ]);
 const WAIT_OUTCOMES = new Map<
-	string,
+	BuildResult | undefined,
 	Exclude<BuildWaitOutcome, "timeout" | "unknown">
 >([
 	["succeeded", "succeeded"],
-	["partiallysucceeded", "partiallySucceeded"],
+	["partiallySucceeded", "partiallySucceeded"],
 	["failed", "failed"],
 	["canceled", "canceled"],
 ]);
@@ -81,11 +88,10 @@ function validateWaitBuild(
 			`Cannot wait for build ${buildId}: Azure returned no build status.`,
 		);
 	}
-	const observedStatus = normalized(observedBuild.status);
+	const observedStatus = findBuildStatus(observedBuild.status);
 	if (
-		observedStatus === "none" ||
-		(observedStatus !== "completed" &&
-			!WAITING_BUILD_STATUSES.has(observedStatus))
+		observedStatus !== "completed" &&
+		!WAITING_BUILD_STATUSES.has(observedStatus)
 	) {
 		throw new Error(
 			`Cannot wait for build ${buildId}: Azure returned unknown build status ${display(observedBuild.status)}.`,
@@ -245,8 +251,7 @@ function isTransientWaitError(error: unknown): boolean {
 function waitResultOutcome(
 	build: AzureBuild,
 ): Exclude<BuildWaitOutcome, "timeout"> {
-	if (typeof build.result !== "string") return "unknown";
-	return WAIT_OUTCOMES.get(normalized(build.result)) ?? "unknown";
+	return WAIT_OUTCOMES.get(findBuildResult(build.result)) ?? "unknown";
 }
 
 /** The Retry-After delay of an HTTP error, if Azure sent one. */
@@ -420,8 +425,7 @@ export async function wait(
 		if (
 			remainingMs <= 0 ||
 			definitionId === undefined ||
-			current.status === undefined ||
-			normalized(current.status) !== "active"
+			findPullRequestState(current.status) !== "active"
 		)
 			return null;
 		const lookupSignal = AbortSignal.any([
@@ -483,7 +487,7 @@ export async function wait(
 		completedAt: number,
 	): Promise<BuildWaitEnvelope | undefined> {
 		const observedBuild = validateWaitBuild(rawBuild, selectedBuildId, pr);
-		const observedStatus = normalized(observedBuild.status);
+		const observedStatus = findBuildStatus(observedBuild.status);
 
 		latestBuild = observedBuild;
 		consecutiveTransientFailures = 0;
@@ -530,7 +534,7 @@ export async function wait(
 	/** Rereads the PR and drops the selected build when the source head moved. */
 	async function followHead(requestTimeoutMs: number): Promise<void> {
 		const refreshed = await rereadPullRequest(requestTimeoutMs);
-		if (!equalsIdentifier(refreshed.headCommit ?? "", pr.headCommit ?? "")) {
+		if (!sameCommit(refreshed.headCommit, pr.headCommit)) {
 			if (buildId !== null) previousBuildId = buildId;
 			buildId = null;
 			latestBuild = null;
