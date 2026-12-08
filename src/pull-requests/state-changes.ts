@@ -5,7 +5,11 @@ import {
 	pullRequestApiUrl,
 } from "../shared/azure.ts";
 import type { AzureDevOpsRepoContext } from "../shared/lib.ts";
-import type { PullRequestService } from "./pull-requests.ts";
+import type {
+	PullRequestService,
+	PullRequestState,
+	ReviewerVote,
+} from "./pull-requests.ts";
 
 /** Reviewer votes a user can cast, with the values Azure DevOps stores. */
 export const VOTES = {
@@ -14,7 +18,7 @@ export const VOTES = {
 	wait: -5,
 	reject: -10,
 	reset: 0,
-} as const;
+} as const satisfies Record<string, ReviewerVote>;
 export type VoteName = keyof typeof VOTES;
 export const VOTE_NAMES = Object.keys(VOTES) as VoteName[];
 
@@ -41,7 +45,7 @@ export function createPullRequestStateChangeService({
 }): PullRequestStateChangeService {
 	async function setStatus(
 		prId: number,
-		status: "abandoned" | "active",
+		status: Extract<PullRequestState, "abandoned" | "active">,
 	): Promise<number> {
 		const url = `${pullRequestApiUrl(ctx, prId)}?api-version=${API_VERSION}`;
 		await azure.request(url, {

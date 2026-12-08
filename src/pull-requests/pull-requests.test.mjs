@@ -7,7 +7,10 @@ import { createMockFetch } from "../../tests/test-helpers.mjs";
 import { createAzureRequester } from "../shared/azure.ts";
 import {
 	createPullRequestService,
+	findMergeStatus,
+	findPullRequestState,
 	formatReviewerVotes,
+	sameCommit,
 	summarizeReviewers,
 } from "./pull-requests.ts";
 
@@ -1708,5 +1711,28 @@ describe("pull request listing, resolution, creation, and updates", () => {
 		);
 		assert.equal(calls.length, 2);
 		assert.ok(calls.every((call) => call.method === "GET"));
+	});
+});
+
+describe("pull request states and commits", () => {
+	test("findPullRequestState matches ignoring case and rejects unknown values", () => {
+		assert.equal(findPullRequestState("Active"), "active");
+		assert.equal(findPullRequestState("COMPLETED"), "completed");
+		assert.equal(findPullRequestState("draft"), undefined);
+		assert.equal(findPullRequestState(undefined), undefined);
+	});
+
+	test("findMergeStatus matches ignoring case and rejects unknown values", () => {
+		assert.equal(findMergeStatus("Conflicts"), "conflicts");
+		assert.equal(findMergeStatus("rejectedbypolicy"), "rejectedByPolicy");
+		assert.equal(findMergeStatus("merged"), undefined);
+		assert.equal(findMergeStatus(null), undefined);
+	});
+
+	test("sameCommit compares commit IDs ignoring case", () => {
+		assert.equal(sameCommit("ABC123", "abc123"), true);
+		assert.equal(sameCommit("abc123", "def456"), false);
+		assert.equal(sameCommit(undefined, undefined), true);
+		assert.equal(sameCommit("abc123", undefined), false);
 	});
 });
