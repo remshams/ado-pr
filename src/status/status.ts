@@ -66,7 +66,7 @@ export interface StatusBuild {
 	validatesHead: boolean;
 }
 
-/** The `pr status --json` document: a domain value that holds no raw Azure DevOps objects. */
+/** The `pr status --json` document: a report of its own that holds no raw Azure DevOps objects. */
 export interface StatusCopilot {
 	state: CopilotActivity["state"];
 	/** The comment text, set only when the state is `other`. */
