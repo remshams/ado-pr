@@ -13,12 +13,14 @@ import type { AzureDevOpsRepoContext } from "../shared/lib.ts";
 import { getCurrentBranch as defaultGetCurrentBranch } from "../shared/lib.ts";
 import type { PreparedImage, PullRequestAttachment } from "./attachments.ts";
 import {
+	assertAcceptedAttachmentName,
 	isRenameableUploadRejection,
 	prepareEditImages,
 	prepareImages,
 	preflightAttachments,
 	removeAttachmentMarkdown,
 	replaceImagePlaceholder,
+	textAttachmentName,
 	validateImagePlaceholders,
 } from "./attachments.ts";
 
@@ -928,15 +930,16 @@ export function createPullRequestService({
 		{ name, nameFlag = "--name" }: AttachOptions = {},
 	): Promise<PullRequestAttachment> {
 		if (name === "") throw new Error(`${nameFlag} must not be empty.`);
-		const prId = await resolveId(requestedPrId);
 		const filename = name ?? basename(path);
+		assertAcceptedAttachmentName(filename, nameFlag);
+		const prId = await resolveId(requestedPrId);
 		const bytes = new Uint8Array(await readFile(path));
 		try {
 			return await uploadAttachment(prId, { filename, bytes });
 		} catch (error) {
 			if (isRenameableUploadRejection(error)) {
 				throw new Error(
-					`${error.message}\nTry renaming the file with ${nameFlag}, for example ${nameFlag} "attachment.txt".`,
+					`${error.message}\nTry renaming the file with ${nameFlag}, for example ${nameFlag} "${textAttachmentName(filename)}".`,
 				);
 			}
 			throw error;
