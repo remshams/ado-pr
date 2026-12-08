@@ -119,7 +119,7 @@ Pull request diff:
   Binary files are listed without content. Output stops after 100,000 bytes and ends with a
   notice naming where it was cut.
   --since-last-review is a heuristic. It compares with the latest iteration created before your
-  newest comment or vote. Votes come from the system entries Azure posts in the PR threads, such
+  newest comment or vote. Votes come from the system entries Azure posts in the PR review threads, such
   as "<name> voted 10". It fails when you have no such activity or no iteration predates it; pass
   --since-iteration then. It cannot be combined with --since-iteration.
   --name-only prints only one line per file: the change, a tab and the path, with
@@ -221,7 +221,7 @@ Build queue:
 
 Pull request status:
   \`pr status\` reports the head and merge commits, the latest iteration, the draft state, the build
-  validating the head (or a stale marker), the unresolved thread count, the merge status with
+  validating the head (or a stale marker), the unresolved review thread count, the merge status with
   conflicts, the blocking policies and the reviewer votes with required flags in one call. The
   "Blocked by" line lists blocking policies that are neither approved nor not applicable, or none.
   The build lookup needs Build (Read). The Copilot review line is best effort: it reports the newest
