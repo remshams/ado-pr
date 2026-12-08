@@ -8,6 +8,12 @@ import {
 	pullRequestWebUrl,
 	reposBaseUrl,
 } from "../shared/azure.ts";
+import {
+	type BranchRef,
+	branchName,
+	toBranchRef,
+} from "../shared/branch-ref.ts";
+import { findKnownValue } from "../shared/known-values.ts";
 import type { AzureDevOpsRepoContext } from "../shared/lib.ts";
 import { getCurrentBranch as defaultGetCurrentBranch } from "../shared/lib.ts";
 import type { PreparedImage, PullRequestAttachment } from "./attachments.ts";
@@ -28,22 +34,72 @@ export interface PullRequestRepository {
 	name: string;
 }
 
-export interface PullRequestCommit {
-	commitId: string;
+declare const commitRole: unique symbol;
+
+/** A Git commit ID tagged with the role it plays for a pull request. */
+export type CommitId<Role extends "head" | "merge"> = string & {
+	readonly [commitRole]: Role;
+};
+/** The newest commit of the source branch, Azure's `lastMergeSourceCommit`. */
+export type HeadCommitId = CommitId<"head">;
+/** The commit Azure built on the PR merge ref for the current head, `lastMergeCommit`. */
+export type MergeCommitId = CommitId<"merge">;
+
+/** Whether two commit IDs of one role name the same commit; a missing ID matches only a missing one. */
+export function sameCommit<Role extends "head" | "merge">(
+	left: CommitId<Role> | undefined,
+	right: NoInfer<CommitId<Role>> | undefined,
+): boolean {
+	return (left ?? "").toLowerCase() === (right ?? "").toLowerCase();
 }
+
+const PULL_REQUEST_STATES = [
+	"notSet",
+	"active",
+	"abandoned",
+	"completed",
+] as const;
+export type PullRequestState = (typeof PULL_REQUEST_STATES)[number];
+
+/** Matches a pull request state (Azure's `status`) ignoring case; an unknown or missing status gives undefined. */
+export function findPullRequestState(
+	raw: string | null | undefined,
+): PullRequestState | undefined {
+	return findKnownValue(PULL_REQUEST_STATES, raw);
+}
+
+const MERGE_STATUSES = [
+	"notSet",
+	"queued",
+	"conflicts",
+	"succeeded",
+	"rejectedByPolicy",
+	"failure",
+] as const;
+export type MergeStatus = (typeof MERGE_STATUSES)[number];
+
+/** Matches a merge status ignoring case; an unknown or missing status gives undefined. */
+export function findMergeStatus(
+	raw: string | null | undefined,
+): MergeStatus | undefined {
+	return findKnownValue(MERGE_STATUSES, raw);
+}
+
+/** The vote values Azure DevOps stores for a reviewer. */
+export type ReviewerVote = -10 | -5 | 0 | 5 | 10;
 
 export interface PullRequest {
 	pullRequestId: number;
 	title: string;
 	description?: string;
-	status?: string;
+	status?: PullRequestState;
 	isDraft?: boolean;
-	sourceRefName: string;
-	targetRefName?: string;
+	sourceRefName: BranchRef;
+	targetRefName?: BranchRef;
 	repository?: PullRequestRepository;
-	lastMergeCommit?: PullRequestCommit;
-	lastMergeSourceCommit?: PullRequestCommit;
-	mergeStatus?: string;
+	lastMergeCommit?: { commitId: MergeCommitId };
+	lastMergeSourceCommit?: { commitId: HeadCommitId };
+	mergeStatus?: MergeStatus;
 	mergeFailureMessage?: string;
 	/** Azure's completion options, kept as sent so a completion can carry them over. */
 	completionOptions?: Record<string, unknown>;
@@ -111,7 +167,7 @@ interface PullRequestReviewer {
 	id: string;
 	displayName?: string;
 	uniqueName?: string;
-	vote?: number;
+	vote?: ReviewerVote;
 	isRequired?: boolean;
 }
 
@@ -230,17 +286,17 @@ function reviewerLabel(reviewer: PullRequestReviewer): string {
 	return reviewer.displayName ?? reviewer.uniqueName ?? reviewer.id;
 }
 
-const VOTE_LABELS = new Map([
-	[-10, "rejected"],
-	[-5, "waiting for author"],
-	[0, "no vote"],
-	[5, "approved with suggestions"],
-	[10, "approved"],
-]);
+const VOTE_LABELS: Record<ReviewerVote, string> = {
+	[-10]: "rejected",
+	[-5]: "waiting for author",
+	0: "no vote",
+	5: "approved with suggestions",
+	10: "approved",
+};
 
 export interface ReviewerSummary {
 	name: string;
-	vote: number;
+	vote: ReviewerVote;
 	voteLabel: string;
 	required: boolean;
 }
@@ -254,7 +310,8 @@ export function summarizeReviewers(
 		return {
 			name: reviewerLabel(reviewer),
 			vote,
-			voteLabel: VOTE_LABELS.get(vote) ?? `vote ${vote}`,
+			// Azure may add vote values; an unknown one is shown as its number.
+			voteLabel: VOTE_LABELS[vote] ?? `vote ${vote}`,
 			required: reviewer.isRequired === true,
 		};
 	});
@@ -267,11 +324,6 @@ export function formatReviewerVotes(
 	return summarizeReviewers(reviewers).map(
 		(reviewer) => `${reviewer.name}: ${reviewer.voteLabel}`,
 	);
-}
-
-/** Turns a plain branch name into a full ref, leaving an already-qualified ref untouched. */
-function toFullRef(branch: string): string {
-	return branch.startsWith("refs/") ? branch : `refs/heads/${branch}`;
 }
 
 /** Removals change the description later, so only an edit without them can check its length now. */
@@ -329,7 +381,7 @@ export function createPullRequestService({
 		if (options.target)
 			searchCriteria.push([
 				"searchCriteria.targetRefName",
-				toFullRef(options.target),
+				toBranchRef(options.target),
 			]);
 		searchCriteria.push(["api-version", API_VERSION]);
 		const query = searchCriteria
@@ -571,7 +623,7 @@ export function createPullRequestService({
 		branch: string,
 		options: PullRequestReadOptions = {},
 	): Promise<PullRequest[]> {
-		const url = `${reposBaseUrl(ctx)}/pullrequests?searchCriteria.sourceRefName=${encodeURIComponent(toFullRef(branch))}&searchCriteria.status=active&api-version=${API_VERSION}`;
+		const url = `${reposBaseUrl(ctx)}/pullrequests?searchCriteria.sourceRefName=${encodeURIComponent(toBranchRef(branch))}&searchCriteria.status=active&api-version=${API_VERSION}`;
 		const data = await azure.request<{ value: PullRequest[] }>(url, options);
 		if (!Array.isArray(data.value)) {
 			throw new Error(
@@ -645,8 +697,8 @@ export function createPullRequestService({
 		const created = await azure.request<PullRequest>(url, {
 			method: "POST",
 			body: {
-				sourceRefName: toFullRef(sourceBranch),
-				targetRefName: toFullRef(targetBranch),
+				sourceRefName: toBranchRef(sourceBranch),
+				targetRefName: toBranchRef(targetBranch),
 				title: options.title,
 				description,
 				isDraft: options.draft,
@@ -870,7 +922,7 @@ export function createPullRequestService({
 				: {}),
 			...(options.draft !== undefined ? { isDraft: options.draft } : {}),
 			...(options.target !== undefined
-				? { targetRefName: toFullRef(options.target) }
+				? { targetRefName: toBranchRef(options.target) }
 				: {}),
 		};
 		if (Object.keys(body).length === 0) {
@@ -944,8 +996,8 @@ export function createPullRequestService({
 		}
 	}
 
-	function formatRef(ref: string | undefined): string {
-		return ref?.replace(/^refs\/heads\//, "") ?? "unknown";
+	function formatRef(ref: BranchRef | undefined): string {
+		return ref === undefined ? "unknown" : branchName(ref);
 	}
 
 	function format(pr: PullRequest): string {

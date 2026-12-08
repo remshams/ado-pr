@@ -7,7 +7,12 @@ import {
 	pullRequestWebUrl,
 } from "../shared/azure.ts";
 import type { AzureDevOpsRepoContext } from "../shared/lib.ts";
-import type { PullRequest, PullRequestService } from "./pull-requests.ts";
+import type {
+	HeadCommitId,
+	MergeStatus,
+	PullRequest,
+	PullRequestService,
+} from "./pull-requests.ts";
 
 /** CLI merge strategy names and the Azure DevOps merge strategies they select. */
 const AZURE_MERGE_STRATEGIES = {
@@ -37,9 +42,9 @@ export interface PullRequestCompletion {
 	title: string;
 	outcome: CompletionOutcome;
 	/** The head commit sent with the completion; null when only auto-complete was set. */
-	headCommit: string | null;
+	headCommit: HeadCommitId | null;
 	/** Azure's merge status, shown while Azure is still merging. */
-	mergeStatus: string | null;
+	mergeStatus: MergeStatus | null;
 	mergeStrategy: MergeStrategy;
 	deleteSourceBranch: boolean;
 }
@@ -52,12 +57,12 @@ export interface PullRequestCompletionService {
 	format(result: PullRequestCompletion): string;
 }
 
-const FAILED_MERGE_STATUSES = new Set<string | undefined>([
+const FAILED_MERGE_STATUSES = new Set<MergeStatus | undefined>([
 	"conflicts",
 	"rejectedByPolicy",
 	"failure",
 ]);
-const PENDING_MERGE_STATUSES = new Set<string | undefined>([
+const PENDING_MERGE_STATUSES = new Set<MergeStatus | undefined>([
 	"queued",
 	"notSet",
 ]);
@@ -82,7 +87,7 @@ function statusHint(prId: number): string {
 function completionRequestError(
 	error: unknown,
 	prId: number,
-	headCommit: string | null,
+	headCommit: HeadCommitId | null,
 ): unknown {
 	if (!isAzureRequestError(error)) return error;
 	// A gateway can answer 5xx after Azure has applied the PATCH.
@@ -126,7 +131,7 @@ export function createPullRequestCompletionService({
 	}
 
 	/** The head read just now, sent as lastMergeSourceCommit like the Azure CLI does. */
-	function headCommitOf(pr: PullRequest): string {
+	function headCommitOf(pr: PullRequest): HeadCommitId {
 		const headCommit = pr.lastMergeSourceCommit?.commitId;
 		if (headCommit) return headCommit;
 		throw new Error(
@@ -137,7 +142,7 @@ export function createPullRequestCompletionService({
 	async function patch(
 		prId: number,
 		body: Record<string, unknown>,
-		headCommit: string | null,
+		headCommit: HeadCommitId | null,
 	): Promise<PullRequest> {
 		const url = `${pullRequestApiUrl(ctx, prId)}?api-version=${API_VERSION}`;
 		try {
