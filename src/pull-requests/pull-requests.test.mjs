@@ -876,6 +876,29 @@ describe("pull request listing, resolution, creation, and updates", () => {
 		);
 	});
 
+	test("edit estimates the current description's image links when no description is given", async (t) => {
+		const path = createTempImage(t, "flow.png");
+		const markdown = imageMarkdown(
+			"flow.png",
+			estimatedAttachmentUrl("flow.png"),
+		);
+		const description = `${"x".repeat(4_001 - markdown.length)}{{image:flow.png}}`;
+		assert.ok(description.length <= 4_000);
+		const { service, calls } = createService(t, [
+			{ json: pullRequest({ description }) },
+			{ json: { value: [] } },
+		]);
+
+		await assert.rejects(service.edit(42, { images: [path] }), {
+			message:
+				/^Pull request description with image links would exceed Azure DevOps' 4,000-character limit \(estimated 4001 characters/,
+		});
+		assert.deepEqual(
+			calls.map(({ method }) => method),
+			["GET", "GET"],
+		);
+	});
+
 	test("reports the retarget when generated Markdown exceeds the limit", async (t) => {
 		const path = createTempImage(t, "flow.png");
 		const description = descriptionAtEstimatedLimit("flow.png");
