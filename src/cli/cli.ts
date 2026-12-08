@@ -57,13 +57,9 @@ function printUsageAndExit(message?: string, help = formatHelp()): never {
 /** `pr.sh <resource> --help` shows the resource's commands; without --help it's a usage error. */
 function printResourceHelpAndExit(
 	resource: ResourceName,
-	positional: string[],
 	scanned: FlagOccurrence[],
 ): never {
-	const onlyHelp =
-		positional.length === 1 &&
-		scanned.length === 1 &&
-		scanned[0].name === "help";
+	const onlyHelp = scanned.length === 1 && scanned[0].name === "help";
 	printUsageAndExit(
 		onlyHelp ? undefined : `a command is required for resource "${resource}"`,
 		formatResourceHelp(resource),
@@ -785,7 +781,7 @@ export function parseArgs(args: string[] = process.argv.slice(2)): CliOptions {
 		printUsageAndExit(`unknown resource "${resource}"`);
 	}
 	if (!command) {
-		printResourceHelpAndExit(resource, positional, scanned);
+		printResourceHelpAndExit(resource, scanned);
 	}
 	const isAttachCommand = resource === "pr" && command === "attach";
 	const attachPath = getAttachPath(
