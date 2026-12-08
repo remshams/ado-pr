@@ -22,11 +22,7 @@ export const RESOLVED_STATUSES = [
 ] as const;
 export type ResolvedStatus = (typeof RESOLVED_STATUSES)[number];
 /** The status Azure DevOps keeps on a review thread. */
-export type ReviewThreadStatus =
-	| "unknown"
-	| "active"
-	| "pending"
-	| ResolvedStatus;
+type ReviewThreadStatus = "unknown" | "active" | "pending" | ResolvedStatus;
 
 /** A reply was posted, but setting the thread status afterwards failed. */
 export class ReplyStatusError extends Error {}
