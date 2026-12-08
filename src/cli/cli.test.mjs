@@ -114,6 +114,15 @@ function assertUsageError(result, expectedError) {
 	);
 }
 
+function assertResourceUsageError(result, expectedError, resource) {
+	assert.equal(result.status, 1);
+	assert.equal(result.stdout, "");
+	assert.ok(
+		result.stderr.startsWith(`${expectedError}\n\nUsage: pr.sh ${resource} `),
+		result.stderr,
+	);
+}
+
 function assertParsedBeforePat(...args) {
 	const result = runCli(...args);
 	assert.equal(result.status, 1);
@@ -246,7 +255,6 @@ test("qualified command help succeeds after route and supplied-option validation
 
 test("help does not mask malformed command-like invocations", () => {
 	const cases = [
-		[["pr", "--help"], 'Error: a command is required for resource "pr"'],
 		[["mystery", "show", "--help"], 'Error: unknown resource "mystery"'],
 		[
 			["pr", "mystery", "--help"],
@@ -291,14 +299,51 @@ test("help does not mask malformed command-like invocations", () => {
 
 test("no command is a usage error instead of defaulting to comment list", () => {
 	assertUsageError(runCli(), "Error: a resource and command are required");
-	assertUsageError(
+	assertResourceUsageError(
 		runCli("comment"),
 		'Error: a command is required for resource "comment"',
+		"comment",
 	);
-	assertUsageError(
+	assertResourceUsageError(
 		runCli("pr"),
 		'Error: a command is required for resource "pr"',
+		"pr",
 	);
+});
+
+test("resource help lists only that resource's commands and options and exits zero", () => {
+	for (const [resource, ownCommand, otherCommand, ownFlag, otherFlag] of [
+		["pr", "pr create", "build wait", "--title <text>", "--interval <seconds>"],
+		[
+			"build",
+			"build wait",
+			"pr create",
+			"--interval <seconds>",
+			"--title <text>",
+		],
+		[
+			"comment",
+			"comment reply",
+			"pr create",
+			"--thread <id>",
+			"--title <text>",
+		],
+	]) {
+		for (const help of ["--help", "-h"]) {
+			const result = runCli(resource, help);
+			assert.equal(result.status, 0, result.stderr);
+			assert.equal(result.stdout, "");
+			assert.ok(result.stderr.startsWith(`Usage: pr.sh ${resource} `));
+			assert.match(result.stderr, new RegExp(`\\n  ${ownCommand} `));
+			assert.doesNotMatch(result.stderr, new RegExp(`\\n  ${otherCommand} `));
+			assert.ok(result.stderr.includes(`  ${ownFlag}`));
+			assert.ok(!result.stderr.includes(`  ${otherFlag}`));
+			assert.ok(result.stderr.includes("  -h, --help"));
+			assert.ok(
+				result.stderr.endsWith("Run `pr.sh --help` for the full reference.\n"),
+			);
+		}
+	}
 });
 
 test("unknown resources, commands, and extra positional arguments are rejected", () => {
@@ -335,15 +380,12 @@ test("legacy flat action aliases remain rejected even when combined with help", 
 		);
 	}
 
-	assertUsageError(
-		runCli("comment", "--help"),
-		'Error: a command is required for resource "comment"',
-	);
 	for (const help of [undefined, "--help"]) {
 		const args = ["comment", "--message", "old", ...(help ? [help] : [])];
-		assertUsageError(
+		assertResourceUsageError(
 			runCli(...args),
 			'Error: a command is required for resource "comment"',
+			"comment",
 		);
 	}
 });
