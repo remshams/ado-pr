@@ -38,3 +38,4 @@ review.
 | [0007](0007-report-pr-status-from-a-status-module.md) | Report PR status from a status module | Proposed |
 | [0008](0008-follow-the-shared-architecture-docs-standard.md) | Follow the shared architecture-docs standard | Accepted |
 | [0009](0009-build-wait-follows-the-pr-head.md) | Build wait follows the PR head | Proposed |
+| [0010](0010-parse-identifiers-once-and-type-known-states.md) | Parse identifiers once and type known states | Accepted |
