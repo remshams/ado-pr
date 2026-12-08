@@ -86,7 +86,7 @@ test("pr status reports a clean PR in one call", (t) => {
 			"Iteration: 2",
 			"Build: succeeded - build 700 (20260818.1, pr-merge) validates the head",
 			"Copilot review (best effort): none",
-			"Unresolved threads: 0",
+			"Unresolved review threads: 0",
 			"Merge status: succeeded",
 			"Blocked by: none",
 			"Reviewers: Ada: approved",
@@ -338,7 +338,7 @@ test("pr status counts only unresolved review threads", (t) => {
 		],
 	});
 	assertSucceeded(result);
-	assert.match(result.stdout, /^Unresolved threads: 2$/m);
+	assert.match(result.stdout, /^Unresolved review threads: 2$/m);
 });
 
 test("pr status reports requested, completed and absent Copilot activity", (t) => {
