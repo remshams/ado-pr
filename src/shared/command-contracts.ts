@@ -160,7 +160,7 @@ export const FLAG_DEFINITIONS = {
 	thread: {
 		kind: "positiveInteger",
 		usage: "--thread <id>",
-		description: "Thread ID for reply/edit/delete/resolve/reopen.",
+		description: "Review thread ID for reply/edit/delete/resolve/reopen.",
 	},
 	vote: {
 		kind: "string",
@@ -172,7 +172,7 @@ export const FLAG_DEFINITIONS = {
 		kind: "string",
 		usage: "--status <status>",
 		description:
-			"Thread status for `comment resolve` (default fixed) or `comment reply`: fixed, wontFix, byDesign, closed (case-insensitive).",
+			"Review thread status for `comment resolve` (default fixed) or `comment reply`: fixed, wontFix, byDesign, closed (case-insensitive).",
 	},
 	comment: {
 		kind: "positiveInteger",
@@ -187,7 +187,7 @@ export const FLAG_DEFINITIONS = {
 	file: {
 		kind: "string",
 		usage: "--file <path>",
-		description: "Anchor a new comment thread to a repository-relative file.",
+		description: "Anchor a new review thread to a repository-relative file.",
 	},
 	line: {
 		kind: "positiveInteger",
@@ -216,12 +216,12 @@ export const FLAG_DEFINITIONS = {
 		kind: "boolean",
 		usage: "--exclude-own",
 		description:
-			"Hide threads where the current identity is the only commenter.",
+			"Hide review threads where the current identity is the only commenter.",
 	},
 	"exclude-resolved": {
 		kind: "boolean",
 		usage: "--exclude-resolved",
-		description: "Hide resolved threads.",
+		description: "Hide resolved review threads.",
 	},
 	history: {
 		kind: "boolean",
@@ -374,7 +374,7 @@ export const COMMAND_REGISTRY = defineCommandRegistry({
 		command: "status",
 		usage: "pr status [--pr <id>] [--json]",
 		summary:
-			"Show head and merge commit, iteration, draft state, validating build, Copilot review, unresolved threads, merge state, blocking policies and votes.",
+			"Show head and merge commit, iteration, draft state, validating build, Copilot review, unresolved review threads, merge state, blocking policies and votes.",
 		flags: ["pr", "json"],
 	},
 	"pr.diff": {
@@ -515,7 +515,7 @@ export const COMMAND_REGISTRY = defineCommandRegistry({
 		command: "list",
 		usage:
 			"comment list [--pr <id>] [--json] [--exclude-own] [--exclude-resolved]",
-		summary: "List comment threads, optionally filtering or printing JSON.",
+		summary: "List review threads, optionally filtering or printing JSON.",
 		flags: ["pr", "json", "exclude-own", "exclude-resolved"],
 	},
 	"comment.create": {
@@ -523,7 +523,7 @@ export const COMMAND_REGISTRY = defineCommandRegistry({
 		command: "create",
 		usage:
 			'comment create --message "..." [--pr <id>] [--file <path> [--line <n> [--end-line <n>]]] [--attachment <path> [--attachment-name <file name>]]',
-		summary: "Create a general or file-anchored comment thread.",
+		summary: "Create a general or file-anchored review thread.",
 		flags: [
 			"pr",
 			"message",
@@ -542,7 +542,8 @@ export const COMMAND_REGISTRY = defineCommandRegistry({
 		command: "reply",
 		usage:
 			'comment reply --thread <id> --message "..." [--pr <id>] [--status fixed|wontFix|byDesign|closed] [--attachment <path> [--attachment-name <file name>]]',
-		summary: "Reply to an existing thread, optionally setting its status.",
+		summary:
+			"Reply to an existing review thread, optionally setting its status.",
 		flags: [
 			"pr",
 			"thread",
@@ -579,7 +580,7 @@ export const COMMAND_REGISTRY = defineCommandRegistry({
 		command: "resolve",
 		usage:
 			"comment resolve --thread <id> [--pr <id>] [--status fixed|wontFix|byDesign|closed]",
-		summary: "Mark an existing thread as resolved.",
+		summary: "Mark an existing review thread as resolved.",
 		flags: ["pr", "thread", "status"],
 		requiredFlags: ["thread"],
 		batchFields: ["command", "thread", "pr", "status"],
@@ -588,7 +589,7 @@ export const COMMAND_REGISTRY = defineCommandRegistry({
 		resource: "comment",
 		command: "reopen",
 		usage: "comment reopen --thread <id> [--pr <id>]",
-		summary: "Reopen an existing thread.",
+		summary: "Reopen an existing review thread.",
 		flags: ["pr", "thread"],
 		requiredFlags: ["thread"],
 		batchFields: ["command", "thread", "pr"],
