@@ -26,6 +26,7 @@ import {
 	VOTE_NAMES,
 	type VoteName,
 } from "../pull-requests/state-changes.ts";
+import { findKnownValue } from "../shared/known-values.ts";
 import { isPositiveInteger } from "../shared/operation-types.ts";
 import { formatHelp, formatResourceHelp } from "./command-registry.ts";
 import type { CliOptions } from "./operation-types.ts";
@@ -242,9 +243,7 @@ function parseChoiceFlag(
 	allowed: readonly string[],
 ): string | undefined {
 	if (raw === undefined) return undefined;
-	const value = allowed.find(
-		(choice) => choice.toLowerCase() === raw.toLowerCase(),
-	);
+	const value = findKnownValue(allowed, raw);
 	if (value === undefined) {
 		printUsageAndExit(
 			`invalid --${flag} "${raw}" (must be one of: ${allowed.join(", ")})`,
