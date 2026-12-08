@@ -10,6 +10,7 @@ import type {
 	FileAnchorService,
 	PullRequestThreadContext,
 } from "./file-anchors.ts";
+import { findKnownValue } from "../shared/known-values.ts";
 import type { AzureDevOpsRepoContext } from "../shared/lib.ts";
 import type { CommentLocation } from "../shared/operation-types.ts";
 
@@ -20,15 +21,19 @@ export const RESOLVED_STATUSES = [
 	"closed",
 ] as const;
 export type ResolvedStatus = (typeof RESOLVED_STATUSES)[number];
+/** The status Azure DevOps keeps on a review thread. */
+export type ReviewThreadStatus =
+	| "unknown"
+	| "active"
+	| "pending"
+	| ResolvedStatus;
 
 /** A reply was posted, but setting the thread status afterwards failed. */
 export class ReplyStatusError extends Error {}
 
 /** Matches a status name case-insensitively and returns its canonical spelling. */
 export function findResolvedStatus(raw: string): ResolvedStatus | undefined {
-	return RESOLVED_STATUSES.find(
-		(value) => value.toLowerCase() === raw.toLowerCase(),
-	);
+	return findKnownValue(RESOLVED_STATUSES, raw);
 }
 
 interface Comment {
@@ -42,7 +47,7 @@ interface Comment {
 
 export interface CommentThread {
 	id: number;
-	status?: string;
+	status?: ReviewThreadStatus;
 	isDeleted?: boolean;
 	/** Typed values, for example `{ "$type": "System.String", "$value": "VoteUpdate" }`. */
 	properties?: Record<string, { $value?: unknown } | undefined>;
@@ -89,7 +94,7 @@ export interface ThreadService {
 	formatSummary(threads: CommentThread[], prId: number): string;
 }
 
-const UNRESOLVED_STATUSES = new Set<string | undefined>([
+const UNRESOLVED_STATUSES = new Set<ReviewThreadStatus | undefined>([
 	"active",
 	"pending",
 	undefined,
