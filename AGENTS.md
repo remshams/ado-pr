@@ -31,7 +31,8 @@ rules and no more:
   synonyms for one concept.
 - Split code by feature: `src/pull-requests/`, `comments/`, `builds/` and `status/`,
   with `shared/` and `cli/` beside them. The Fallow boundary zones in
-  `.fallowrc.json` enforce which feature may import which (ADR 0002).
+  `.fallowrc.json` enforce which feature may import which (ADR 0002, ADR 0007
+  for `status/`).
 - Parse an identifier or branch name once, where it enters the tool, into its value
   type, such as `BranchRef` or a head or merge `CommitId`, and pass the typed value
   from there on.
