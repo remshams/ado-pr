@@ -42,6 +42,21 @@ function createService(
 	return { service, calls };
 }
 
+// Mirrors the service's longest expected attachment URL: GUID-length project and repository.
+function estimatedAttachmentUrl(filename, prId = 42) {
+	return `https://dev.azure.com/test-org/${"test-project".padEnd(36, "0")}/_apis/git/repositories/${"test-repository".padEnd(36, "0")}/pullRequests/${prId}/attachments/${filename}`;
+}
+
+function imageMarkdown(filename, url) {
+	return `![${filename}](<${url}>)<!-- ado-pr-image:${filename} -->`;
+}
+
+/** A description whose estimated length is exactly the limit, so only a longer real URL overflows. */
+function descriptionAtEstimatedLimit(filename) {
+	const markdown = imageMarkdown(filename, estimatedAttachmentUrl(filename));
+	return `${"x".repeat(4_000 - markdown.length)}{{image:${filename}}}`;
+}
+
 function createTempImage(t, filename, bytes = [0, 255, 16]) {
 	const directory = mkdtempSync(join(tmpdir(), "ado-pr-image-test-"));
 	t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -765,17 +780,68 @@ describe("pull request listing, resolution, creation, and updates", () => {
 		);
 	});
 
+	test("create rejects a description whose image links would exceed the limit before any request", async (t) => {
+		const path = createTempImage(t, "flow.png");
+		const markdown = imageMarkdown(
+			"flow.png",
+			estimatedAttachmentUrl("flow.png", 2_147_483_647),
+		);
+		const description = `${"x".repeat(4_001 - markdown.length)}{{image:flow.png}}`;
+		const { service, calls } = createService(t);
+
+		await assert.rejects(
+			service.create({
+				title: "Images",
+				description,
+				sourceBranch: "feature/test",
+				targetBranch: "main",
+				draft: false,
+				images: [path],
+			}),
+			{
+				message: `Pull request description with image links would exceed Azure DevOps' 4,000-character limit (estimated 4001 characters, ${4_001 - description.length} of them for image links). Shorten the description; nothing was changed.`,
+			},
+		);
+		assert.deepEqual(calls, []);
+	});
+
+	test("edit rejects a description whose image links would exceed the limit before retargeting or uploading", async (t) => {
+		const path = createTempImage(t, "flow.png");
+		const markdown = imageMarkdown(
+			"flow.png",
+			estimatedAttachmentUrl("flow.png"),
+		);
+		const description = `${"x".repeat(4_001 - markdown.length)}{{image:flow.png}}`;
+		const { service, calls } = createService(t, [{ json: { value: [] } }]);
+
+		await assert.rejects(
+			service.edit(42, { target: "main", description, images: [path] }),
+			{
+				message:
+					/^Pull request description with image links would exceed Azure DevOps' 4,000-character limit \(estimated 4001 characters/,
+			},
+		);
+		assert.deepEqual(
+			calls.map(({ method, url }) => ({ method, url })),
+			[
+				{
+					method: "GET",
+					url: `${repositoryUrl}/pullRequests/42/attachments?api-version=7.1`,
+				},
+			],
+		);
+	});
+
 	test("reports the retarget when generated Markdown exceeds the limit", async (t) => {
 		const path = createTempImage(t, "flow.png");
-		const placeholder = "{{image:flow.png}}";
-		const description = `${"x".repeat(4_000 - placeholder.length)}${placeholder}`;
+		const description = descriptionAtEstimatedLimit("flow.png");
 		const { service, calls } = createService(t, [
 			{ json: { value: [] } },
 			{ json: pullRequest({ targetRefName: "refs/heads/main" }) },
 			{
 				json: {
 					displayName: "flow.png",
-					url: "https://attachments.test/flow.png",
+					url: `${estimatedAttachmentUrl("flow.png")}?token=longer`,
 				},
 			},
 			{ status: 204 },
@@ -1068,13 +1134,12 @@ describe("pull request listing, resolution, creation, and updates", () => {
 	test("cleans up its uploaded attachment when generated Markdown exceeds the limit", async (t) => {
 		const path = createTempImage(t, "flow.png");
 		const placeholder = "{{image:flow.png}}";
-		const description = `${"x".repeat(4_000 - placeholder.length)}${placeholder}`;
-		const attachmentUrl =
-			"https://attachments.test/flow.png?token=generated-overflow";
+		const description = descriptionAtEstimatedLimit("flow.png");
+		const attachmentUrl = `${estimatedAttachmentUrl("flow.png")}?token=generated-overflow`;
 		const generatedLength =
-			4_000 -
+			description.length -
 			placeholder.length +
-			`![flow.png](<${attachmentUrl}>)<!-- ado-pr-image:flow.png -->`.length;
+			imageMarkdown("flow.png", attachmentUrl).length;
 		const { service, calls } = createService(t, [
 			{ json: { value: [] } },
 			{ json: { displayName: "flow.png", url: attachmentUrl } },
@@ -1108,9 +1173,9 @@ describe("pull request listing, resolution, creation, and updates", () => {
 	test("applies the final length limit after combined removals and placeholder expansion", async (t) => {
 		const path = createTempImage(t, "new.png");
 		const oldUrl = "https://attachments.test/old.png?token=old";
-		const newUrl = "https://attachments.test/new.png?token=new";
-		const oldMarked = `![old.png](<${oldUrl}>)<!-- ado-pr-image:old.png -->`;
-		const newMarked = `![new.png](<${newUrl}>)<!-- ado-pr-image:new.png -->`;
+		const newUrl = estimatedAttachmentUrl("new.png");
+		const oldMarked = imageMarkdown("old.png", oldUrl);
+		const newMarked = imageMarkdown("new.png", newUrl);
 		const placeholder = "{{image:new.png}}";
 		const finalDescription = `${"x".repeat(4_000 - newMarked.length)}${newMarked}`;
 		const intermediateDescription = `${"x".repeat(4_000 - newMarked.length)}${oldMarked}${placeholder}`;
@@ -1221,9 +1286,8 @@ describe("pull request listing, resolution, creation, and updates", () => {
 
 	test("does not mask generated overflow when cleanup also fails", async (t) => {
 		const path = createTempImage(t, "flow.png");
-		const placeholder = "{{image:flow.png}}";
-		const description = `${"x".repeat(4_000 - placeholder.length)}${placeholder}`;
-		const attachmentUrl = "https://attachments.test/cleanup-failure.png";
+		const description = descriptionAtEstimatedLimit("flow.png");
+		const attachmentUrl = `${estimatedAttachmentUrl("flow.png")}?token=cleanup-failure`;
 		const { service, calls } = createService(t, [
 			{ json: { value: [] } },
 			{ json: { displayName: "flow.png", url: attachmentUrl } },
