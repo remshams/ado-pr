@@ -1,5 +1,4 @@
 import { readFile } from "node:fs/promises";
-import { basename } from "node:path";
 import type { AzureRequester } from "../shared/azure.ts";
 import {
 	API_VERSION,
@@ -13,7 +12,7 @@ import type { AzureDevOpsRepoContext } from "../shared/lib.ts";
 import { getCurrentBranch as defaultGetCurrentBranch } from "../shared/lib.ts";
 import type { PreparedImage, PullRequestAttachment } from "./attachments.ts";
 import {
-	assertAcceptedAttachmentName,
+	acceptedAttachmentName,
 	isRenameableUploadRejection,
 	prepareEditImages,
 	prepareImages,
@@ -930,8 +929,7 @@ export function createPullRequestService({
 		{ name, nameFlag = "--name" }: AttachOptions = {},
 	): Promise<PullRequestAttachment> {
 		if (name === "") throw new Error(`${nameFlag} must not be empty.`);
-		const filename = name ?? basename(path);
-		assertAcceptedAttachmentName(filename, nameFlag);
+		const filename = acceptedAttachmentName(path, name, nameFlag);
 		const prId = await resolveId(requestedPrId);
 		const bytes = new Uint8Array(await readFile(path));
 		try {
