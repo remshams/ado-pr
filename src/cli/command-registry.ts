@@ -140,6 +140,8 @@ Comment attachments:
   attachments, so the file is uploaded as a pull request attachment (like \`pr attach\`) and its
   Markdown link is added to the comment after a blank line. If posting fails after the upload,
   the error includes the link so it can be reused instead of uploading again.
+  Azure DevOps rejects .patch and .diff attachments, so \`pr attach\` and --attachment refuse them
+  before uploading and suggest a .txt name, such as "change.patch.txt".
 
 Pull request completion:
   \`pr complete\` reads the PR and completes it at the head commit it just read. Check \`pr status\`
@@ -251,6 +253,9 @@ Image notes:
   Every --image path needs a matching {{image:<basename>}} in the effective description, and every
   such placeholder needs a corresponding --image. Existing attachment displayName collisions are
   rejected before upload using case-sensitive filename matching; replacement is not supported.
+  Before changing the PR, the description is checked against the 4,000-character limit with each
+  placeholder counted as the longest image link Azure is expected to return. A description that
+  passes can still fail after the upload if Azure returns a longer link.
   Upload failures before the description update trigger best-effort cleanup of new attachments. If
   the final update fails, its outcome is uncertain, so uploads are retained and may be orphaned.
   Generated image Markdown has an adjacent invisible ownership marker. Keep the marker unchanged for
