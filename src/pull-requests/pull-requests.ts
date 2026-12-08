@@ -37,7 +37,7 @@ export interface PullRequestRepository {
 declare const commitRole: unique symbol;
 
 /** A Git commit ID tagged with the role it plays for a pull request. */
-export type CommitId<Role extends "head" | "merge"> = string & {
+type CommitId<Role extends "head" | "merge"> = string & {
 	readonly [commitRole]: Role;
 };
 /** The newest commit of the source branch, Azure's `lastMergeSourceCommit`. */
