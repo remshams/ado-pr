@@ -1,6 +1,9 @@
-import type {
-	PullRequest,
-	PullRequestService,
+import {
+	type HeadCommitId,
+	type MergeCommitId,
+	type PullRequest,
+	type PullRequestService,
+	sameCommit,
 } from "../pull-requests/pull-requests.ts";
 import { API_VERSION, type AzureRequester } from "../shared/azure.ts";
 import type { AzureDevOpsRepoContext } from "../shared/lib.ts";
@@ -10,15 +13,17 @@ import {
 	assertRequestedBuildId,
 	type BuildDependencies,
 	type BuildLogMetadata,
+	type BuildResult,
 	type BuildTimeline,
 	buildBaseUrl,
 	buildMutationError,
 	display,
 	equalsIdentifier,
+	findBuildResult,
+	findBuildStatus,
 	logsUrl,
 	logTextUrl,
 	MAX_JSON_RESPONSE_BYTES,
-	normalized,
 	READ_TIMEOUT_MS,
 	RETRY_TIMEOUT_MS,
 	resolvePullRequest,
@@ -66,15 +71,19 @@ import { productionSleep, wait } from "./wait.ts";
 
 const MAX_DEFAULT_LOG_BYTES = 2 * 1024 * 1024;
 
-const RETRYABLE_RESULTS = new Set(["failed", "partiallysucceeded", "canceled"]);
+const RETRYABLE_RESULTS = new Set<BuildResult | undefined>([
+	"failed",
+	"partiallySucceeded",
+	"canceled",
+]);
 
 export interface PullRequestBuildSummary {
 	id: number;
 	title: string;
 	status: string | null;
 	draft: boolean | null;
-	currentMergeCommit: string | null;
-	currentHeadCommit: string | null;
+	currentMergeCommit: MergeCommitId | null;
+	currentHeadCommit: HeadCommitId | null;
 }
 
 export interface ListedBuild extends AzureBuild {
@@ -279,7 +288,7 @@ export type QueuedBuild = { build: AzureBuild } | { evaluationId: string };
 function requireCurrentMergeCommit(
 	pr: ValidatedPullRequest,
 	operation: string,
-): string {
+): MergeCommitId {
 	if (pr.mergeCommit === undefined) {
 		throw new Error(
 			`Cannot ${operation}: PR #${pr.id} has no lastMergeCommit.commitId. Inspect build history instead; the current merge version will not be guessed.`,
@@ -350,8 +359,8 @@ export function createBuildService({
 			if (
 				refreshed.id !== pr.id ||
 				!equalsIdentifier(refreshed.repositoryId, pr.repositoryId) ||
-				!equalsIdentifier(refreshed.mergeCommit ?? "", pr.mergeCommit ?? "") ||
-				!equalsIdentifier(refreshed.headCommit ?? "", pr.headCommit ?? "")
+				!sameCommit(refreshed.mergeCommit, pr.mergeCommit) ||
+				!sameCommit(refreshed.headCommit, pr.headCommit)
 			) {
 				throw new Error(
 					`PR #${pr.id} changed while current builds were being listed; rerun the command.`,
@@ -494,7 +503,7 @@ export function createBuildService({
 				`Cannot ${operation}: build ${build.id as number} has no status.`,
 			);
 		}
-		if (normalized(build.status) !== "completed") {
+		if (findBuildStatus(build.status) !== "completed") {
 			throw new Error(
 				`Cannot ${operation}: build ${build.id as number} status is ${display(build.status)}; it must be completed.`,
 			);
@@ -504,7 +513,7 @@ export function createBuildService({
 				`Cannot ${operation}: build ${build.id as number} has no result.`,
 			);
 		}
-		if (!RETRYABLE_RESULTS.has(normalized(build.result))) {
+		if (!RETRYABLE_RESULTS.has(findBuildResult(build.result))) {
 			throw new Error(
 				`Cannot ${operation}: build ${build.id as number} result is ${display(build.result)}; only failed, partiallySucceeded, or canceled builds can be retried.`,
 			);

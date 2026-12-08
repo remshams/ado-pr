@@ -1,4 +1,14 @@
-import type { PullRequest } from "../pull-requests/pull-requests.ts";
+import {
+	findPullRequestState,
+	type HeadCommitId,
+	type MergeCommitId,
+	type PullRequest,
+} from "../pull-requests/pull-requests.ts";
+import {
+	type BranchRef,
+	isBranchHead,
+	pullRequestMergeRef,
+} from "../shared/branch-ref.ts";
 import {
 	type AzureBuild,
 	assertListEnvelope,
@@ -10,7 +20,6 @@ import {
 	MAX_BUILD_PAGES,
 	MAX_JSON_RESPONSE_BYTES,
 	nextBuildContinuationToken,
-	normalized,
 	READ_TIMEOUT_MS,
 	type ValidatedPullRequest,
 	validatePullRequest,
@@ -28,7 +37,7 @@ export function assertActivePullRequest(
 			`Cannot ${operation}: PR #${pr.id} has no status in the Azure DevOps response.`,
 		);
 	}
-	if (normalized(pr.status) !== "active") {
+	if (findPullRequestState(pr.status) !== "active") {
 		throw new Error(
 			`Cannot ${operation}: PR #${pr.id} is ${display(pr.status)}; only active pull requests are eligible. Use build history/show for completed or abandoned pull requests.`,
 		);
@@ -46,7 +55,7 @@ function buildAssociationMismatch(
 		return "repository type";
 	if (build.sourceBranch === pr.sourceBranch) return undefined;
 	if (!equalsIdentifier(build.reason as string, "pullRequest")) return "reason";
-	if (build.sourceBranch !== `refs/pull/${pr.id}/merge`) return "source branch";
+	if (build.sourceBranch !== pullRequestMergeRef(pr.id)) return "source branch";
 	return undefined;
 }
 
@@ -63,7 +72,7 @@ export function assertBuildAssociation(
 }
 
 export function buildAssociation(build: AzureBuild): BuildAssociation {
-	return (build.sourceBranch as string).startsWith("refs/heads/")
+	return isBranchHead(build.sourceBranch as BranchRef)
 		? "branch-head"
 		: "pr-merge";
 }
@@ -72,7 +81,7 @@ export function buildAssociation(build: AzureBuild): BuildAssociation {
 export function headCommitFor(
 	build: AzureBuild,
 	pr: ValidatedPullRequest,
-): string | undefined {
+): HeadCommitId | MergeCommitId | undefined {
 	return buildAssociation(build) === "branch-head"
 		? pr.headCommit
 		: pr.mergeCommit;
@@ -101,9 +110,7 @@ export function isCurrentBuild(
 	pr: ValidatedPullRequest,
 ): boolean {
 	return (
-		pr.status !== undefined &&
-		normalized(pr.status) === "active" &&
-		validatesHead(build, pr)
+		findPullRequestState(pr.status) === "active" && validatesHead(build, pr)
 	);
 }
 
@@ -165,7 +172,7 @@ async function listAssociatedBuilds(
 			page.filter((build) =>
 				branchHead
 					? build.sourceBranch === pr.sourceBranch
-					: build.sourceBranch === `refs/pull/${pr.id}/merge`,
+					: build.sourceBranch === pullRequestMergeRef(pr.id),
 			),
 			pr,
 			seenBuildIds,

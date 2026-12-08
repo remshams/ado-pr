@@ -1,3 +1,4 @@
+import { findPullRequestState } from "../pull-requests/pull-requests.ts";
 import { stripTerminalControls } from "../shared/terminal.ts";
 import {
 	type AzureBuild,
@@ -281,7 +282,7 @@ export function formatWaitResult(result: BuildWaitEnvelope): string {
 		: "finished with outcome";
 	const superseded =
 		result.validatesHead === false &&
-		result.pullRequest.status?.toLowerCase() === "active";
+		findPullRequestState(result.pullRequest.status) === "active";
 	const lines = [
 		`${identifier} for PR #${result.pullRequest.id} ${finished} ${display(result.outcome)}.`,
 		`Status/result: ${statusResult}; ${counters}.`,

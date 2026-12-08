@@ -1,4 +1,6 @@
 import type {
+	HeadCommitId,
+	MergeCommitId,
 	PullRequest,
 	PullRequestReadOptions,
 	PullRequestService,
@@ -9,6 +11,12 @@ import {
 	isAzureRequestError,
 	orgProjectUrl,
 } from "../shared/azure.ts";
+import {
+	type BranchRef,
+	pullRequestMergeRef,
+	toBranchRef,
+} from "../shared/branch-ref.ts";
+import { findKnownValue } from "../shared/known-values.ts";
 import type { AzureDevOpsRepoContext } from "../shared/lib.ts";
 import { stripTerminalControls } from "../shared/terminal.ts";
 import type { BuildLogRange, PullRequestBuildSummary } from "./builds.ts";
@@ -29,6 +37,40 @@ export interface AzureObject {
 	[key: string]: unknown;
 }
 
+const BUILD_STATUSES = [
+	"none",
+	"notStarted",
+	"inProgress",
+	"cancelling",
+	"postponed",
+	"completed",
+	"all",
+] as const;
+export type BuildStatus = (typeof BUILD_STATUSES)[number];
+
+/** Matches a build status ignoring case; an unknown or missing status gives undefined. */
+export function findBuildStatus(
+	raw: string | null | undefined,
+): BuildStatus | undefined {
+	return findKnownValue(BUILD_STATUSES, raw);
+}
+
+const BUILD_RESULTS = [
+	"none",
+	"succeeded",
+	"partiallySucceeded",
+	"failed",
+	"canceled",
+] as const;
+export type BuildResult = (typeof BUILD_RESULTS)[number];
+
+/** Matches a build result ignoring case; an unknown or missing result gives undefined. */
+export function findBuildResult(
+	raw: string | null | undefined,
+): BuildResult | undefined {
+	return findKnownValue(BUILD_RESULTS, raw);
+}
+
 export interface BuildRepository extends AzureObject {
 	id?: string;
 	name?: string;
@@ -47,10 +89,10 @@ export interface BuildLink extends AzureObject {
 export interface AzureBuild extends AzureObject {
 	id?: number;
 	buildNumber?: string;
-	status?: string;
-	result?: string;
+	status?: BuildStatus;
+	result?: BuildResult;
 	reason?: string;
-	sourceBranch?: string;
+	sourceBranch?: BranchRef;
 	sourceVersion?: string;
 	queueTime?: string;
 	startTime?: string;
@@ -99,9 +141,9 @@ export interface ValidatedPullRequest {
 	repositoryId: string;
 	projectId: string | undefined;
 	status: string | undefined;
-	mergeCommit: string | undefined;
-	headCommit: string | undefined;
-	sourceBranch: string;
+	mergeCommit: MergeCommitId | undefined;
+	headCommit: HeadCommitId | undefined;
+	sourceBranch: BranchRef;
 	summary: PullRequestBuildSummary;
 }
 
@@ -202,12 +244,15 @@ export function normalized(value: string): string {
 	return value.toLowerCase();
 }
 
-function optionalCommit(value: unknown, context: string): string | undefined {
+function optionalCommit<Id extends HeadCommitId | MergeCommitId>(
+	value: { commitId: Id } | undefined,
+	context: string,
+): Id | undefined {
 	if (value === undefined || value === null) return undefined;
 	return requireString(
 		requireObject(value, context).commitId,
 		describeField(context, "commitId"),
-	);
+	) as Id;
 }
 
 export function validatePullRequest(
@@ -220,9 +265,8 @@ export function validatePullRequest(
 		describeField(context, "pullRequestId"),
 	);
 	const title = requireString(value.title, describeField(context, "title"));
-	const sourceBranch = requireString(
-		value.sourceRefName,
-		describeField(context, "sourceRefName"),
+	const sourceBranch = toBranchRef(
+		requireString(value.sourceRefName, describeField(context, "sourceRefName")),
 	);
 	const repository = requireObject(
 		value.repository,
@@ -479,7 +523,7 @@ export function listUrl(
 ): string {
 	const parameters = [
 		...(branchHead ? [] : [["reasonFilter", "pullRequest"]]),
-		["branchName", branchHead ? pr.sourceBranch : `refs/pull/${pr.id}/merge`],
+		["branchName", branchHead ? pr.sourceBranch : pullRequestMergeRef(pr.id)],
 		["repositoryId", pr.repositoryId],
 		["repositoryType", "TfsGit"],
 		["queryOrder", "queueTimeDescending"],

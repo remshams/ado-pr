@@ -7,6 +7,7 @@ import {
 	policyEvaluationsUrl,
 	reposBaseUrl,
 } from "../shared/azure.ts";
+import { toBranchRef } from "../shared/branch-ref.ts";
 import {
 	type AzureBuild,
 	type AzureObject,
@@ -375,9 +376,7 @@ export async function queueBranch(
 	requestedDefinitionId?: number,
 ): Promise<AzureBuild> {
 	const { azure, ctx } = deps;
-	const sourceBranch = branch.startsWith("refs/")
-		? branch
-		: `refs/heads/${branch}`;
+	const sourceBranch = toBranchRef(branch);
 	const definitionId =
 		requestedDefinitionId ?? (await resolveBranchDefinition(deps));
 	try {
