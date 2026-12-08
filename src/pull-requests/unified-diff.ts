@@ -1,5 +1,5 @@
 /**
- * Formats file changes as a unified diff. This domain service only knows file text and line blocks,
+ * Formats file changes as a unified diff. It only knows file text and line blocks,
  * so any source of line blocks (Azure DevOps or a local diff) can feed it.
  */
 
