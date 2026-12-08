@@ -8,8 +8,13 @@ import {
 	type ThreadService,
 } from "../comments/threads.ts";
 import {
+	findMergeStatus,
+	type HeadCommitId,
+	type MergeCommitId,
+	type MergeStatus,
 	type PullRequest,
 	type PullRequestService,
+	type PullRequestState,
 	type ReviewerSummary,
 	summarizeReviewers,
 } from "../pull-requests/pull-requests.ts";
@@ -72,16 +77,16 @@ export interface StatusCopilot {
 export interface PullRequestStatus {
 	id: number;
 	title: string;
-	state: string | null;
+	state: PullRequestState | null;
 	draft: boolean | null;
 	url: string;
-	headCommit: string | null;
-	mergeCommit: string | null;
+	headCommit: HeadCommitId | null;
+	mergeCommit: MergeCommitId | null;
 	iteration: number | null;
 	build: StatusBuild | null;
 	copilot: StatusCopilot;
 	unresolvedThreads: number;
-	mergeStatus: string | null;
+	mergeStatus: MergeStatus | null;
 	conflicts: ConflictReport;
 	blockingPolicies: PolicyReport;
 	reviewers: ReviewerSummary[];
@@ -261,7 +266,7 @@ export function createStatusService({
 			unresolvedThreads: countUnresolvedThreads(allThreads),
 			mergeStatus,
 			conflicts:
-				mergeStatus?.toLowerCase() === "conflicts"
+				findMergeStatus(mergeStatus) === "conflicts"
 					? await listConflicts(prId)
 					: { kind: "none" },
 			blockingPolicies: await listBlockingPolicies(pullRequest),
