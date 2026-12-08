@@ -1,5 +1,5 @@
 /**
- * Creates, lists, inspects, edits, and completes Azure DevOps pull requests, and manages their comment threads
+ * Creates, lists, inspects, edits, and completes Azure DevOps pull requests, and manages their review threads
  * from a git checkout whose origin remote points at Azure Repos.
  *
  * Auth: requires an AZURE_DEVOPS_PAT env var. Code (Read) is enough for PR/comment reads; Code
