@@ -286,7 +286,7 @@ export function createStatusService({
 			`Iteration: ${status.iteration ?? "unknown"}`,
 			`Build: ${formatBuild(status.build, status.headCommit)}`,
 			`Copilot review (best effort): ${formatCopilot(status.copilot)}`,
-			`Unresolved threads: ${status.unresolvedThreads}`,
+			`Unresolved review threads: ${status.unresolvedThreads}`,
 			`Merge status: ${status.mergeStatus ?? "unknown"}`,
 			...formatConflicts(status.conflicts),
 			`Blocked by: ${formatBlockingPolicies(status.blockingPolicies)}`,

@@ -137,7 +137,7 @@ describe("status", () => {
 				"Iteration: 3",
 				"Build: succeeded - build 700 (20261020.1, pr-merge) validates the head",
 				"Copilot review (best effort): none",
-				"Unresolved threads: 0",
+				"Unresolved review threads: 0",
 				"Merge status: succeeded",
 				"Blocked by: none",
 				"Reviewers: Ada: approved",
@@ -388,7 +388,7 @@ describe("status", () => {
 		});
 		const status = await service.get(42);
 		assert.equal(status.unresolvedThreads, 2);
-		assert.match(service.format(status), /^Unresolved threads: 2$/m);
+		assert.match(service.format(status), /^Unresolved review threads: 2$/m);
 	});
 
 	test("lists conflicts from Azure when the merge status reports them", async (t) => {
@@ -538,7 +538,7 @@ describe("status", () => {
 				"Iteration: 3",
 				"Build: succeeded - build 700 (20261020.1, pr-merge) validates the head",
 				"Copilot review (best effort): none",
-				"Unresolved threads: 0",
+				"Unresolved review threads: 0",
 				"Merge status: unknown",
 				"Blocked by: none",
 				"Reviewers: none",
