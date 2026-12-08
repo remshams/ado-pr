@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { basename } from "node:path";
+import { basename, extname } from "node:path";
 import { AzureRequestError } from "../shared/azure.ts";
 
 export interface PullRequestAttachment {
@@ -79,6 +79,28 @@ export function validateImagePlaceholders(
 
 function escapeMarkdownAltText(value: string): string {
 	return value.replace(/[\\[\]]/g, "\\$&");
+}
+
+/** Extensions Azure DevOps rejected in practice; it publishes no list. */
+const REJECTED_ATTACHMENT_EXTENSIONS = new Set([".patch", ".diff"]);
+
+/** A `.txt` name to suggest when Azure rejects a filename. */
+export function textAttachmentName(filename: string): string {
+	return extname(filename).toLowerCase() === ".txt"
+		? "attachment.txt"
+		: `${filename}.txt`;
+}
+
+/** Rejects a filename Azure is known to refuse, before anything is uploaded. */
+export function assertAcceptedAttachmentName(
+	filename: string,
+	nameFlag: string,
+): void {
+	const extension = extname(filename).toLowerCase();
+	if (!REJECTED_ATTACHMENT_EXTENSIONS.has(extension)) return;
+	throw new Error(
+		`Azure DevOps rejects "${extension}" attachments. Rename the file with ${nameFlag}, for example ${nameFlag} "${textAttachmentName(filename)}".`,
+	);
 }
 
 // Renaming can't fix a missing scope, a wrong PR, a server error or a network failure.

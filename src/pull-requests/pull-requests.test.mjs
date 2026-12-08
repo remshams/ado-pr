@@ -93,8 +93,42 @@ describe("pull request listing, resolution, creation, and updates", () => {
 		);
 		assert.equal(calls.length, 0);
 	});
+	test("rejects .patch and .diff attachments before any request and suggests a .txt name", async (t) => {
+		const { service, calls } = createService(t);
+		await assert.rejects(
+			service.attach(42, createTempImage(t, "change.patch")),
+			{
+				message:
+					'Azure DevOps rejects ".patch" attachments. Rename the file with --name, for example --name "change.patch.txt".',
+			},
+		);
+		await assert.rejects(
+			service.attach(42, createTempImage(t, "trace.bin"), {
+				name: "fix.DIFF",
+				nameFlag: "--attachment-name",
+			}),
+			{
+				message:
+					'Azure DevOps rejects ".diff" attachments. Rename the file with --attachment-name, for example --attachment-name "fix.DIFF.txt".',
+			},
+		);
+		assert.equal(calls.length, 0);
+	});
+	test("suggests a generic name when Azure rejects a .txt attachment", async (t) => {
+		const { service } = createService(t, [
+			{
+				status: 400,
+				statusText: "Bad Request",
+				body: '{"message":"Unsupported file"}',
+			},
+		]);
+		await assert.rejects(
+			service.attach(42, createTempImage(t, "notes.TXT")),
+			/--name "attachment\.txt"/,
+		);
+	});
 	test("names the caller's flag in attachment name errors", async (t) => {
-		const path = createTempImage(t, "change.patch");
+		const path = createTempImage(t, "trace.bin");
 		const { service, calls } = createService(t, [
 			{
 				status: 400,
@@ -112,11 +146,11 @@ describe("pull request listing, resolution, creation, and updates", () => {
 		assert.equal(calls.length, 0);
 		await assert.rejects(
 			service.attach(42, path, { nameFlag: "--attachment-name" }),
-			/Try renaming the file with --attachment-name, for example --attachment-name "attachment.txt"/,
+			/Try renaming the file with --attachment-name, for example --attachment-name "trace.bin.txt"/,
 		);
 	});
 	test("adds a rename suggestion to Azure upload rejection details", async (t) => {
-		const path = createTempImage(t, "change.patch");
+		const path = createTempImage(t, "trace.bin");
 		const { service } = createService(t, [
 			{
 				status: 400,
@@ -126,11 +160,11 @@ describe("pull request listing, resolution, creation, and updates", () => {
 		]);
 		await assert.rejects(
 			service.attach(42, path),
-			/400 Bad Request[\s\S]*Unsupported file[\s\S]*--name "attachment.txt"/,
+			/400 Bad Request[\s\S]*Unsupported file[\s\S]*--name "trace.bin.txt"/,
 		);
 	});
 	test("does not suggest renaming after an unauthorized upload rejection", async (t) => {
-		const path = createTempImage(t, "change.patch");
+		const path = createTempImage(t, "trace.bin");
 		const { service } = createService(t, [
 			{
 				status: 401,
@@ -145,7 +179,7 @@ describe("pull request listing, resolution, creation, and updates", () => {
 		});
 	});
 	test("does not suggest renaming after a server upload failure", async (t) => {
-		const path = createTempImage(t, "change.patch");
+		const path = createTempImage(t, "trace.bin");
 		const { service } = createService(t, [
 			{
 				status: 500,
