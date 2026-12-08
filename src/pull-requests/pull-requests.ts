@@ -930,8 +930,8 @@ export function createPullRequestService({
 	): Promise<PullRequestAttachment> {
 		if (name === "") throw new Error(`${nameFlag} must not be empty.`);
 		const filename = acceptedAttachmentName(path, name, nameFlag);
-		const prId = await resolveId(requestedPrId);
 		const bytes = new Uint8Array(await readFile(path));
+		const prId = await resolveId(requestedPrId);
 		try {
 			return await uploadAttachment(prId, { filename, bytes });
 		} catch (error) {
