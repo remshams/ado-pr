@@ -4,8 +4,11 @@ import {
 	type BatchCommand,
 	COMMAND_IDS,
 	COMMAND_REGISTRY,
+	type CommandRegistryEntry,
 	FLAG_DEFINITIONS,
+	type FlagName,
 	getBatchFields,
+	type ResourceName,
 } from "../shared/command-contracts.ts";
 
 function formatBatchShape(command: BatchCommand): string {
@@ -32,8 +35,10 @@ function formatHelpRows(
 		.join("\n");
 }
 
-export function formatHelp(): string {
-	const commands = COMMAND_IDS.map((id) => COMMAND_REGISTRY[id]);
+function formatUsageAndCommands(commands: readonly CommandRegistryEntry[]): {
+	usage: string;
+	commandList: string;
+} {
 	const usage = commands
 		.map(
 			(definition, index) =>
@@ -47,6 +52,42 @@ export function formatHelp(): string {
 		]),
 		25,
 	);
+	return { usage, commandList };
+}
+
+/** The commands of one resource and the options they accept. */
+export function formatResourceHelp(resource: ResourceName): string {
+	const commands = COMMAND_IDS.map((id) => COMMAND_REGISTRY[id]).filter(
+		(definition) => definition.resource === resource,
+	);
+	const { usage, commandList } = formatUsageAndCommands(commands);
+	const flags = new Set<FlagName>([
+		...commands.flatMap((definition) => definition.flags),
+		"help",
+	]);
+	const options = formatHelpRows(
+		Object.entries(FLAG_DEFINITIONS)
+			.filter(([name]) => flags.has(name as FlagName))
+			.map(([, definition]): [string, string] => [
+				definition.usage,
+				definition.description,
+			]),
+	);
+
+	return `${usage}
+
+Commands:
+${commandList}
+
+Options:
+${options}
+
+Run \`pr.sh --help\` for the full reference.`;
+}
+
+export function formatHelp(): string {
+	const commands = COMMAND_IDS.map((id) => COMMAND_REGISTRY[id]);
+	const { usage, commandList } = formatUsageAndCommands(commands);
 	const batchShapes = BATCH_COMMANDS.map(
 		(command) => `    ${formatBatchShape(command)}`,
 	).join("\n");

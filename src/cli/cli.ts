@@ -26,7 +26,7 @@ import {
 	type VoteName,
 } from "../pull-requests/state-changes.ts";
 import { isPositiveInteger } from "../shared/operation-types.ts";
-import { formatHelp } from "./command-registry.ts";
+import { formatHelp, formatResourceHelp } from "./command-registry.ts";
 import type { CliOptions } from "./operation-types.ts";
 
 const KNOWN_FLAGS = new Set<string>(Object.keys(FLAG_DEFINITIONS));
@@ -45,11 +45,11 @@ interface FlagOccurrence {
 
 type FlagOccurrences = Map<string, FlagOccurrence[]>;
 
-function printUsageAndExit(message?: string): never {
+function printUsageAndExit(message?: string, help = formatHelp()): never {
 	if (message) {
 		console.error(`Error: ${message}\n`);
 	}
-	console.error(formatHelp());
+	console.error(help);
 	process.exit(message ? 1 : 0);
 }
 
@@ -750,7 +750,14 @@ export function parseArgs(args: string[] = process.argv.slice(2)): CliOptions {
 		printUsageAndExit(`unknown resource "${resource}"`);
 	}
 	if (!command) {
-		printUsageAndExit(`a command is required for resource "${resource}"`);
+		const onlyHelp =
+			positional.length === 1 &&
+			scanned.length === 1 &&
+			scanned[0].name === "help";
+		printUsageAndExit(
+			onlyHelp ? undefined : `a command is required for resource "${resource}"`,
+			formatResourceHelp(resource),
+		);
 	}
 	const isAttachCommand = resource === "pr" && command === "attach";
 	const attachPath = getAttachPath(
