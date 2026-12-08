@@ -55,6 +55,17 @@ function formatUsageAndCommands(commands: readonly CommandRegistryEntry[]): {
 	return { usage, commandList };
 }
 
+function formatOptions(include: (name: FlagName) => boolean): string {
+	return formatHelpRows(
+		Object.entries(FLAG_DEFINITIONS)
+			.filter(([name]) => include(name as FlagName))
+			.map(([, definition]): [string, string] => [
+				definition.usage,
+				definition.description,
+			]),
+	);
+}
+
 /** The commands of one resource and the options they accept. */
 export function formatResourceHelp(resource: ResourceName): string {
 	const commands = COMMAND_IDS.map((id) => COMMAND_REGISTRY[id]).filter(
@@ -65,14 +76,7 @@ export function formatResourceHelp(resource: ResourceName): string {
 		...commands.flatMap((definition) => definition.flags),
 		"help",
 	]);
-	const options = formatHelpRows(
-		Object.entries(FLAG_DEFINITIONS)
-			.filter(([name]) => flags.has(name as FlagName))
-			.map(([, definition]): [string, string] => [
-				definition.usage,
-				definition.description,
-			]),
-	);
+	const options = formatOptions((name) => flags.has(name));
 
 	return `${usage}
 
@@ -91,12 +95,7 @@ export function formatHelp(): string {
 	const batchShapes = BATCH_COMMANDS.map(
 		(command) => `    ${formatBatchShape(command)}`,
 	).join("\n");
-	const options = formatHelpRows(
-		Object.values(FLAG_DEFINITIONS).map((definition): [string, string] => [
-			definition.usage,
-			definition.description,
-		]),
-	);
+	const options = formatOptions(() => true);
 
 	return `${usage}
 
