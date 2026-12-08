@@ -66,6 +66,7 @@ type CliOptionsShape =
 			command: "create";
 			title: string;
 			description?: string;
+			descriptionFile?: string;
 			sourceBranch?: string;
 			targetBranch?: string;
 			draft: boolean;
@@ -76,6 +77,7 @@ type CliOptionsShape =
 			resource: "pr";
 			command: "edit";
 			description?: string;
+			descriptionFile?: string;
 			target?: string;
 			draft?: boolean;
 			images?: string[];

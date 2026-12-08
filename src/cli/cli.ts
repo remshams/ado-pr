@@ -297,6 +297,20 @@ function validatePullRequestEdit(
 	}
 }
 
+function validatePullRequestDescription(values: FlagValues): void {
+	if (values["description-file"] === "") {
+		printUsageAndExit("--description-file must not be empty");
+	}
+	if (
+		values.description !== undefined &&
+		values["description-file"] !== undefined
+	) {
+		printUsageAndExit(
+			"--description and --description-file cannot be used together",
+		);
+	}
+}
+
 function validateBuildWaitBounds(values: FlagValues): void {
 	const interval = values.interval as number | undefined;
 	const timeout = values.timeout as number | undefined;
@@ -451,6 +465,8 @@ const VALIDATION_RULES: Record<
 > = {
 	pullRequestEdit: ({ values, flags, occurrences, enforceRequired, route }) =>
 		validatePullRequestEdit(values, flags, occurrences, enforceRequired, route),
+	pullRequestDescription: ({ values }) =>
+		validatePullRequestDescription(values),
 	pullRequestList: ({ values }) => validatePullRequestList(values),
 	pullRequestDiff: ({ values }) => validatePullRequestDiff(values),
 	buildSelection: ({ values, enforceRequired, route }) =>
@@ -594,6 +610,7 @@ const COMMAND_OPTION_BUILDERS: CommandOptionBuilders = {
 		command: "create",
 		title: values.title,
 		description: values.description,
+		descriptionFile: values["description-file"],
 		sourceBranch: values.source,
 		targetBranch: values.target,
 		draft: values.draft,
@@ -607,6 +624,7 @@ const COMMAND_OPTION_BUILDERS: CommandOptionBuilders = {
 			command: "edit",
 			pr: values.pr,
 			description: values.description,
+			descriptionFile: values["description-file"],
 			target: values.target,
 			draft,
 			images: values.image,
