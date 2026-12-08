@@ -91,13 +91,18 @@ export function textAttachmentName(filename: string): string {
 		: `${filename}.txt`;
 }
 
-/** Rejects a filename Azure is known to refuse, before anything is uploaded. */
-export function assertAcceptedAttachmentName(
-	filename: string,
+/**
+ * Returns the attachment filename, the name or else the path's basename, and rejects one Azure
+ * is known to refuse before anything is requested.
+ */
+export function acceptedAttachmentName(
+	path: string,
+	name: string | undefined,
 	nameFlag: string,
-): void {
+): string {
+	const filename = name ?? basename(path);
 	const extension = extname(filename).toLowerCase();
-	if (!REJECTED_ATTACHMENT_EXTENSIONS.has(extension)) return;
+	if (!REJECTED_ATTACHMENT_EXTENSIONS.has(extension)) return filename;
 	throw new Error(
 		`Azure DevOps rejects "${extension}" attachments. Rename the file with ${nameFlag}, for example ${nameFlag} "${textAttachmentName(filename)}".`,
 	);
