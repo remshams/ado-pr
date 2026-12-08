@@ -22,24 +22,26 @@ modules, dependencies, processes or external systems change. The
 
 ## Domain language
 
-Describe architecture in Domain-Driven Design terms. This applies to architecture
-documents, ADRs, issues, PR descriptions and explanations of the code.
+The tool is a thin client over Azure DevOps, which owns the real domain. Keep these
+rules and no more:
 
 - Use the project's ubiquitous language: the words the domain uses, such as
   `pull request`, `review thread`, `comment` and `build pipeline`. Use the same
-  word in code, docs and conversation, and don't switch between synonyms for one
-  concept.
-- Name the parts of the model by their DDD role. An entity keeps its identity as its
-  data changes. A value object is defined by its values and is immutable. An
-  aggregate is a cluster of objects that changes only through its root.
-- Call stateless domain logic that belongs to no single type a domain service, and
-  code that runs one use case an application service.
-- Call the boundary within which one model and its language stay consistent a bounded
-  context. Code that maps the Azure DevOps REST API to that model is an
-  anti-corruption layer; keep Azure DevOps types and names out of the rest of the
-  code.
-- Use these terms to describe the code that exists. Don't add layers, interfaces or
-  folders just to match a DDD pattern; keeping the project small still wins.
+  word in code, docs, command output and conversation, and don't switch between
+  synonyms for one concept.
+- Split code by feature: `src/pull-requests/`, `comments/`, `builds/` and `status/`,
+  with `shared/` and `cli/` beside them. The Fallow boundary zones in
+  `.fallowrc.json` enforce which feature may import which (ADR 0002).
+- Parse an identifier or branch name once, where it enters the tool, into its value
+  type, such as `BranchRef` or a head or merge `CommitId`, and pass the typed value
+  from there on.
+- Type a closed set of states, such as a review thread status, a build status or a
+  merge status, as a union in the feature module that owns it. Compare against the
+  union, not raw strings.
+- The response types, holding only the fields the tool uses, are the model. Don't
+  add entities, aggregates, repositories or a separate mapping layer, and don't add
+  layers, interfaces or folders just to match a pattern; keeping the project small
+  wins.
 
 ## Development
 
