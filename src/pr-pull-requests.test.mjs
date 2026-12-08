@@ -829,6 +829,86 @@ test("pr edit replaces the description for an explicit PR without fetching it fi
 	assert.equal(result.stdout, `Updated PR #42.\n${webBase}/42\n`);
 });
 
+test("pr create and pr edit read the description from --description-file", (t) => {
+	const cwd = createRepo(t);
+	const path = join(cwd, "description.md");
+	writeFileSync(path, "## Motivation\n\nLong `$(text)` body\n\n");
+
+	const created = runPr(
+		t,
+		[
+			"pr",
+			"create",
+			"--title",
+			"From file",
+			"--description-file",
+			path,
+			"--source",
+			"feature/source",
+			"--target",
+			"main",
+		],
+		{
+			cwd,
+			responses: [
+				{
+					json: {
+						pullRequestId: 101,
+						title: "From file",
+						sourceRefName: "refs/heads/feature/source",
+					},
+				},
+			],
+		},
+	);
+	assertSucceeded(created);
+	assert.equal(
+		JSON.parse(created.calls[0].body).description,
+		"## Motivation\n\nLong `$(text)` body",
+	);
+
+	const edited = runPr(
+		t,
+		["pr", "edit", "--pr", "42", "--description-file", path],
+		{
+			cwd,
+			responses: [
+				{
+					json: {
+						pullRequestId: 42,
+						title: "Updated PR",
+						sourceRefName: "refs/heads/feature/dispatch",
+					},
+				},
+			],
+		},
+	);
+	assertSucceeded(edited);
+	assert.deepEqual(edited.calls.map(semanticRequest), [
+		{
+			url: `${apiBase}/pullRequests/42?api-version=7.1`,
+			method: "PATCH",
+			body: { description: "## Motivation\n\nLong `$(text)` body" },
+		},
+	]);
+});
+
+test("pr edit reports an unreadable --description-file before any Azure request", (t) => {
+	const cwd = createRepo(t);
+	const path = join(cwd, "missing.md");
+	const result = runPr(
+		t,
+		["pr", "edit", "--pr", "42", "--description-file", path],
+		{ cwd, responses: [] },
+	);
+	assert.equal(result.status, 1);
+	assert.deepEqual(result.calls, []);
+	assert.match(
+		result.stderr,
+		new RegExp(`Could not read --description-file "${path}": ENOENT`),
+	);
+});
+
 test("pr edit marks an explicit PR as draft without fetching it first", (t) => {
 	const cwd = createRepo(t);
 	const result = runPr(t, ["pr", "edit", "--pr", "42", "--draft"], {
