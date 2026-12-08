@@ -498,26 +498,32 @@ test.describe("createBatchRunner", { concurrency: false }, () => {
 			{
 				method: "log",
 				args: [
-					`[1/5] comment.create: posted new comment thread 101 on PR #42 (${webBase}/42?discussionId=101)`,
+					`[1/5] comment.create: posted new review thread 101 on PR #42 (${webBase}/42?discussionId=101)`,
 				],
-			},
-			{
-				method: "log",
-				args: ["[2/5] comment.reply: posted reply to thread 17 on PR #42"],
-			},
-			{
-				method: "log",
-				args: ["[3/5] comment.edit: edited comment 4 in thread 19 on PR #42"],
 			},
 			{
 				method: "log",
 				args: [
-					"[4/5] comment.delete: deleted comment 6 from thread 21 on PR #42",
+					"[2/5] comment.reply: posted reply to review thread 17 on PR #42",
 				],
 			},
 			{
 				method: "log",
-				args: ["[5/5] comment.resolve: marked thread 23 on PR #42 as fixed"],
+				args: [
+					"[3/5] comment.edit: edited comment 4 in review thread 19 on PR #42",
+				],
+			},
+			{
+				method: "log",
+				args: [
+					"[4/5] comment.delete: deleted comment 6 from review thread 21 on PR #42",
+				],
+			},
+			{
+				method: "log",
+				args: [
+					"[5/5] comment.resolve: marked review thread 23 on PR #42 as fixed",
+				],
 			},
 		]);
 		assert.equal(process.exitCode, undefined);
@@ -543,7 +549,9 @@ test.describe("createBatchRunner", { concurrency: false }, () => {
 		assert.deepEqual(consoleCalls, [
 			{
 				method: "log",
-				args: ["[1/1] comment.reply: posted reply to thread 8 on PR #91"],
+				args: [
+					"[1/1] comment.reply: posted reply to review thread 8 on PR #91",
+				],
 			},
 		]);
 		assert.equal(process.exitCode, undefined);
@@ -586,7 +594,9 @@ test.describe("createBatchRunner", { concurrency: false }, () => {
 			},
 			{
 				method: "log",
-				args: ["[2/2] comment.resolve: marked thread 6 on PR #42 as fixed"],
+				args: [
+					"[2/2] comment.resolve: marked review thread 6 on PR #42 as fixed",
+				],
 			},
 		]);
 		assert.equal(process.exitCode, 1);
@@ -638,16 +648,18 @@ test.describe("createBatchRunner", { concurrency: false }, () => {
 			{
 				method: "log",
 				args: [
-					"[1/3] comment.reply: posted reply to thread 3 on PR #42 and marked it as closed",
+					"[1/3] comment.reply: posted reply to review thread 3 on PR #42 and marked it as closed",
 				],
 			},
 			{
 				method: "log",
-				args: ["[2/3] comment.resolve: marked thread 4 on PR #42 as wontFix"],
+				args: [
+					"[2/3] comment.resolve: marked review thread 4 on PR #42 as wontFix",
+				],
 			},
 			{
 				method: "log",
-				args: ["[3/3] comment.reopen: reopened thread 5 on PR #77"],
+				args: ["[3/3] comment.reopen: reopened review thread 5 on PR #77"],
 			},
 		]);
 		assert.equal(process.exitCode, undefined);
@@ -668,7 +680,7 @@ test.describe("createBatchRunner", { concurrency: false }, () => {
 		assert.equal(consoleCalls[0].method, "error");
 		assert.match(
 			consoleCalls[0].args[0],
-			/^\[1\/1\] comment\.reply: FAILED - Reply posted to thread 3, but setting its status to fixed failed: /,
+			/^\[1\/1\] comment\.reply: FAILED - Reply posted to review thread 3, but setting its status to fixed failed: /,
 		);
 		assert.equal(process.exitCode, 1);
 	});
@@ -739,13 +751,13 @@ test.describe("createBatchRunner", { concurrency: false }, () => {
 			{
 				method: "log",
 				args: [
-					`[1/2] comment.create: posted new comment thread 201 on PR #42 (${webBase}/42?discussionId=201)`,
+					`[1/2] comment.create: posted new review thread 201 on PR #42 (${webBase}/42?discussionId=201)`,
 				],
 			},
 			{
 				method: "log",
 				args: [
-					`[2/2] comment.create: posted new comment thread 202 on PR #42 (${webBase}/42?discussionId=202)`,
+					`[2/2] comment.create: posted new review thread 202 on PR #42 (${webBase}/42?discussionId=202)`,
 				],
 			},
 		]);
