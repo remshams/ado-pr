@@ -4,6 +4,7 @@ import {
 	getAuthenticatedUserId,
 	pullRequestApiUrl,
 } from "../shared/azure.ts";
+import { findKnownValue } from "../shared/known-values.ts";
 import type { AzureDevOpsRepoContext } from "../shared/lib.ts";
 import type {
 	PullRequestService,
@@ -24,7 +25,7 @@ export const VOTE_NAMES = Object.keys(VOTES) as VoteName[];
 
 /** Matches a vote name case-insensitively and returns its canonical spelling. */
 export function findVoteName(raw: string): VoteName | undefined {
-	return VOTE_NAMES.find((name) => name === raw.toLowerCase());
+	return findKnownValue(VOTE_NAMES, raw);
 }
 
 export interface PullRequestStateChangeService {
