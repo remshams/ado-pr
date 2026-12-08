@@ -603,6 +603,66 @@ test("comment reply posts nothing when the attachment upload fails", (t) => {
 	assert.doesNotMatch(result.stderr, /Reuse this link/);
 });
 
+test("comment create and reply reject .patch and .diff attachments before any Azure request", (t) => {
+	const cwd = createRepo(t);
+	const patch = writeAttachment(cwd, "change.patch");
+	for (const [args, expected] of [
+		[
+			["comment", "create", "--message", "Patch", "--attachment", patch],
+			'Azure DevOps rejects ".patch" attachments. Rename the file with --attachment-name, for example --attachment-name "change.patch.txt".\n',
+		],
+		[
+			[
+				"comment",
+				"reply",
+				"--thread",
+				"8",
+				"--message",
+				"Diff",
+				"--attachment",
+				writeAttachment(cwd, "trace.bin"),
+				"--attachment-name",
+				"fix.DIFF",
+			],
+			'Azure DevOps rejects ".diff" attachments. Rename the file with --attachment-name, for example --attachment-name "fix.DIFF.txt".\n',
+		],
+	]) {
+		const result = runPr(t, args, { cwd, responses: [] });
+		assert.equal(result.status, 1);
+		assert.deepEqual(result.calls, []);
+		assert.equal(result.stderr, expected);
+	}
+});
+
+test("comment create names the file in the rename suggestion after an Azure rejection", (t) => {
+	const cwd = createRepo(t);
+	const result = runPr(
+		t,
+		[
+			"comment",
+			"create",
+			"--pr",
+			"42",
+			"--message",
+			"Trace",
+			"--attachment",
+			writeAttachment(cwd, "trace.bin"),
+		],
+		{
+			cwd,
+			responses: [
+				{
+					status: 400,
+					statusText: "Bad Request",
+					body: '{"message":"Unsupported file type"}',
+				},
+			],
+		},
+	);
+	assert.equal(result.status, 1);
+	assert.match(result.stderr, /--attachment-name "trace\.bin\.txt"/);
+});
+
 test("comment create reports the uploaded link when posting fails", (t) => {
 	const cwd = createRepo(t);
 	const path = writeAttachment(cwd);

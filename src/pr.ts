@@ -33,7 +33,10 @@ import {
 } from "./shared/operation-types.ts";
 import { createPullRequestCompletionService } from "./pull-requests/completion.ts";
 import { createPullRequestDiffService } from "./pull-requests/diff.ts";
-import { attachmentMarkdownLink } from "./pull-requests/attachments.ts";
+import {
+	acceptedAttachmentName,
+	attachmentMarkdownLink,
+} from "./pull-requests/attachments.ts";
 import { createPullRequestService } from "./pull-requests/pull-requests.ts";
 import { latestReviewActivity } from "./comments/review-activity.ts";
 import {
@@ -382,12 +385,25 @@ async function postWithAttachment<T>(
 	}
 }
 
+/** Rejects a refused attachment before the PR lookup, which is already an Azure request. */
+function assertAcceptedCommentAttachment(
+	options: Extract<CliOptions, { resource: "comment" }>,
+): void {
+	if ("attachment" in options && options.attachment !== undefined)
+		acceptedAttachmentName(
+			options.attachment,
+			options.attachmentName,
+			"--attachment-name",
+		);
+}
+
 async function runCommentCommand(
 	options: Extract<CliOptions, { resource: "comment" }>,
 	pullRequests: ReturnType<typeof createPullRequestService>,
 	threads: ReturnType<typeof createThreadService>,
 	batch: ReturnType<typeof createBatchRunner>,
 ): Promise<void> {
+	assertAcceptedCommentAttachment(options);
 	const prId = await pullRequests.resolveId(options.pr);
 
 	switch (options.command) {
