@@ -1,6 +1,6 @@
 # Pull request descriptions
 
-Write for a reviewer who has not read the conversation or issue history. Apply the `unslop` skill when writing or editing a PR description. Use plain English, concrete behavior, and links that help the reviewer check your claims. Keep the description current as the scope changes.
+Write for a reviewer who has not read the conversation or issue history. Use plain English, concrete behavior, and links that help the reviewer check your claims. Keep the description current as the scope changes.
 
 Use the sections below, with the opening description first. Scale the detail to the change. A documentation fix may need only a sentence per section; a CLI contract change needs enough detail to assess compatibility and rollout. Replace examples with facts about the PR.
 
