@@ -1,6 +1,6 @@
 # GitHub issues
 
-Follow this guide when creating or updating a GitHub issue for ado-pr. Apply the `unslop` skill to the title and body before publishing.
+Follow this guide when creating or updating a GitHub issue for ado-pr.
 
 ## Opening summary
 
@@ -27,4 +27,4 @@ If the impact is uncertain, say "Unknown" and describe what needs investigation.
 - Confirm that the body starts with a concise problem or feature summary.
 - Assign at least one relevant repository label.
 - List affected modules, or explain why they are unknown or none apply.
-- Apply the `unslop` skill to the title and body, removing filler and keeping concrete details.
+- Remove filler from the title and body and keep concrete details.
