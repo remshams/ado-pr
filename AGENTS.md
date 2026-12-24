@@ -68,14 +68,13 @@ tests and all Fallow gates with fresh V8 coverage. Mutation testing is optional 
 ## GitHub issues
 
 Follow the [GitHub issue guide](docs/github-issues.md) when creating or updating an
-issue. Apply the `unslop` skill to the title and body before publishing.
+issue.
 
 ## Pull request descriptions
 
 Follow the [pull request description guide](docs/pull-request-descriptions.md)
-when creating or updating a PR description. Apply the `unslop` skill before
-publishing it. When you open a PR, decide whether it needs the `human review required`
-label, as the guide describes, and set it.
+when creating or updating a PR description. When you open a PR, decide whether it needs
+the `human review required` label, as the guide describes, and set it.
 
 Merge a PR with the label only after the maintainer approves it, through a GitHub review
 or a message. Merge a PR without the label once CI passes and its CodeRabbit review is
