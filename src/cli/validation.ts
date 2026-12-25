@@ -17,9 +17,6 @@ function validatePullRequestEdit(
 	if (setDraft && clearDraft) {
 		printUsageAndExit(`--draft and --no-draft cannot be used together`);
 	}
-	if (values.target === "") {
-		printUsageAndExit(`--target requires a non-empty branch for "${route}"`);
-	}
 	const editFlags = flags.filter((flag) => flag !== "pr");
 	if (enforceRequired && !editFlags.some((flag) => occurrences.has(flag))) {
 		const choices = editFlags
@@ -29,6 +26,14 @@ function validatePullRequestEdit(
 			)
 			.join(", ");
 		printUsageAndExit(`${choices} is required for "${route}"`);
+	}
+}
+
+function validatePullRequestBranches(values: FlagValues, route: string): void {
+	for (const flag of ["source", "target"] as const) {
+		if (values[flag] === "") {
+			printUsageAndExit(`--${flag} requires a non-empty branch for "${route}"`);
+		}
 	}
 }
 
@@ -144,9 +149,6 @@ function validatePullRequestList(values: FlagValues): void {
 			'--reviewing and --all are mutually exclusive for "pr list"',
 		);
 	}
-	if (values.target === "") {
-		printUsageAndExit('--target requires a non-empty branch for "pr list"');
-	}
 }
 
 function validatePullRequestDiff(values: FlagValues): void {
@@ -200,6 +202,8 @@ export const VALIDATION_RULES: Record<
 > = {
 	pullRequestEdit: ({ values, flags, occurrences, enforceRequired, route }) =>
 		validatePullRequestEdit(values, flags, occurrences, enforceRequired, route),
+	pullRequestBranches: ({ values, route }) =>
+		validatePullRequestBranches(values, route),
 	pullRequestDescription: ({ values }) =>
 		validatePullRequestDescription(values),
 	pullRequestList: ({ values }) => validatePullRequestList(values),

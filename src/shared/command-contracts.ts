@@ -322,6 +322,7 @@ export type BatchFieldName = keyof typeof BATCH_FIELD_DEFINITIONS;
 export type CommandValidationRule =
 	| "pullRequestList"
 	| "pullRequestEdit"
+	| "pullRequestBranches"
 	| "pullRequestDescription"
 	| "pullRequestDiff"
 	| "commentLocation"
@@ -367,7 +368,7 @@ export const COMMAND_REGISTRY = defineCommandRegistry({
 		summary:
 			"List active pull requests with optional review and target filters.",
 		flags: ["reviewing", "all", "target", "json"],
-		validationRules: ["pullRequestList"],
+		validationRules: ["pullRequestList", "pullRequestBranches"],
 	},
 	"pr.show": {
 		resource: "pr",
@@ -412,7 +413,7 @@ export const COMMAND_REGISTRY = defineCommandRegistry({
 			"reviewer",
 		],
 		requiredFlags: ["title"],
-		validationRules: ["pullRequestDescription"],
+		validationRules: ["pullRequestBranches", "pullRequestDescription"],
 	},
 	"pr.edit": {
 		resource: "pr",
@@ -432,7 +433,11 @@ export const COMMAND_REGISTRY = defineCommandRegistry({
 			"reviewer",
 			"remove-reviewer",
 		],
-		validationRules: ["pullRequestEdit", "pullRequestDescription"],
+		validationRules: [
+			"pullRequestEdit",
+			"pullRequestBranches",
+			"pullRequestDescription",
+		],
 	},
 	"pr.complete": {
 		resource: "pr",
