@@ -22,23 +22,45 @@ function boundSanitizationInput(
 		: value.slice(0, maximumCodeUnits);
 }
 
-function redactPat(value: string, pat: string): string {
-	if (pat.length === 0) return value;
-	const encodedPat = Buffer.from(`:${pat}`).toString("base64");
-	return value
-		.replaceAll(pat, "<redacted>")
-		.replaceAll(encodedPat, "<redacted>")
-		.replaceAll(encodeURIComponent(pat), "<redacted>")
-		.replaceAll(encodeURIComponent(encodedPat), "<redacted>");
+/** Drops the start of a secret that the end of a truncated text cut off. */
+function dropCutSecret(value: string, secret: string): string {
+	for (let kept = secret.length - 1; kept > 0; kept -= 1) {
+		if (value.endsWith(secret.slice(0, kept))) return value.slice(0, -kept);
+	}
+	return value;
 }
 
-function redactSensitiveText(value: string, pat: string): string {
+function redactPat(value: string, pat: string, truncated: boolean): string {
+	if (pat.length === 0) return value;
+	const encodedPat = Buffer.from(`:${pat}`).toString("base64");
+	const secrets = [
+		pat,
+		encodedPat,
+		encodeURIComponent(pat),
+		encodeURIComponent(encodedPat),
+	];
+	const redacted = secrets.reduce(
+		(text, secret) => text.replaceAll(secret, "<redacted>"),
+		value,
+	);
+	return truncated ? secrets.reduce(dropCutSecret, redacted) : redacted;
+}
+
+function redactSensitiveText(
+	value: string,
+	pat: string,
+	truncated = false,
+): string {
 	// Search before stripping, because an escape sequence can swallow the PAT's first
 	// character, and after, because one inside the PAT splits it.
-	let redacted = redactPat(stripTerminalControls(redactPat(value, pat)), pat);
+	let redacted = redactPat(
+		stripTerminalControls(redactPat(value, pat, truncated)),
+		pat,
+		truncated,
+	);
 
 	redacted = redacted.replace(
-		/("(?:\\.|[^"\\])*")(\s*:\s*)("(?:\\.|[^"\\])*")/g,
+		/("(?:\\.|[^"\\])*")(\s*:\s*)"(?:\\.|[^"\\])*(?:"|\\?$)/g,
 		(match, encodedKey: string, separator: string) => {
 			try {
 				const key = JSON.parse(encodedKey) as unknown;
@@ -51,8 +73,9 @@ function redactSensitiveText(value: string, pat: string): string {
 		},
 	);
 
+	// The lookarounds try each word only once, from its start, which keeps the search linear.
 	return redacted.replace(
-		/(([\w-]*(?:authorization|token|secret|password|key|cookie|session|credential|signature|sig)[\w-]*)\s*[:=]\s*)(?:basic\s+|bearer\s+)?(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\n,;}]+)/gi,
+		/((?<![\w-])(?=[\w-]*(?:authorization|token|secret|password|key|cookie|session|credential|signature|sig))[\w-]+\s*[:=]\s*)(?:basic\s+|bearer\s+)?(?:"(?:\\.|[^"\\])*(?:"|\\?$)|'(?:\\.|[^'\\])*(?:'|\\?$)|[^\n,;}]+)/gi,
 		"$1<redacted>",
 	);
 }
@@ -70,9 +93,10 @@ export function sanitizeBounded(
 	value: string,
 	pat: string,
 	maxBytes: number,
+	truncated = false,
 ): string {
 	const boundedInput = boundSanitizationInput(value, pat, maxBytes);
-	return boundUtf8(redactSensitiveText(boundedInput, pat), maxBytes);
+	return boundUtf8(redactSensitiveText(boundedInput, pat, truncated), maxBytes);
 }
 
 // Any change counts, including removed escape sequences: one can wrap the PAT and hide it
@@ -130,7 +154,11 @@ export function safeErrorDetail(error: unknown, pat: string): string {
 	return sanitizeBounded(detail, pat, MAX_ERROR_SOURCE_BYTES);
 }
 
-export function sanitizeErrorBody(text: string, pat: string): string {
+export function sanitizeErrorBody(
+	text: string,
+	pat: string,
+	truncated: boolean,
+): string {
 	try {
 		const parsed = JSON.parse(text) as unknown;
 		const redactJson = (value: unknown, key?: string): unknown => {
@@ -156,7 +184,7 @@ export function sanitizeErrorBody(text: string, pat: string): string {
 			MAX_ERROR_RESPONSE_BYTES,
 		);
 	} catch {
-		return sanitizeBounded(text, pat, MAX_ERROR_RESPONSE_BYTES);
+		return sanitizeBounded(text, pat, MAX_ERROR_RESPONSE_BYTES, truncated);
 	}
 }
 

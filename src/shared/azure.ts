@@ -541,7 +541,7 @@ export function createAzureRequester({
 				pat,
 				MAX_STATUS_TEXT_BYTES,
 			);
-			const detail = sanitizeErrorBody(excerpt.text, pat);
+			const detail = sanitizeErrorBody(excerpt.text, pat, excerpt.truncated);
 			const retryAfterMs = parseRetryAfter(
 				httpResponse.headers.get("retry-after"),
 				responseReceivedAt ?? now(),
