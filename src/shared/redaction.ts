@@ -75,7 +75,7 @@ function redactSensitiveText(
 
 	// The lookarounds try each word only once, from its start, which keeps the search linear.
 	return redacted.replace(
-		/((?<![\w-])(?=[\w-]*(?:authorization|token|secret|password|key|cookie|session|credential|signature|sig))[\w-]+\s*[:=]\s*)(?:basic\s+|bearer\s+)?(?:"(?:\\.|[^"\\])*(?:"|\\?$)|'(?:\\.|[^'\\])*(?:'|\\?$)|[^\n,;}]+)/gi,
+		/((?<![\w-])(?=[\w-]*(?:authorization|token|secret|password|key|cookie|session|credential|signature|sig))[\w-]+\s*[:=]\s*)(?:basic\s+|bearer\s+)?(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|["'][^\n]*$|[^\n,;}]+)/gi,
 		"$1<redacted>",
 	);
 }

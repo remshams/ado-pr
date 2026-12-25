@@ -1254,15 +1254,26 @@ test("truncated HTTP error bodies never end in part of a secret", async () => {
 	}
 });
 
-test("a complete HTTP error body keeps text that looks like the start of the PAT", async () => {
-	const azure = createAzureRequester({
-		pat: fakePat,
-		fetch: async () => new Response("run the test", { status: 500 }),
-	});
-	await assert.rejects(
-		azure.request("https://example.invalid/complete"),
-		/\nrun the test$/,
-	);
+test("a complete HTTP error body keeps the text after an unclosed quote or a PAT-like ending", async () => {
+	for (const [body, expected] of [
+		["run the test", "run the test"],
+		[
+			"Invalid token: 'abc, see details\nTF400813: not authorized",
+			"Invalid token: <redacted>, see details\nTF400813: not authorized",
+		],
+	]) {
+		const azure = createAzureRequester({
+			pat: fakePat,
+			fetch: async () => new Response(body, { status: 500 }),
+		});
+		await assert.rejects(
+			azure.request("https://example.invalid/complete"),
+			(error) => {
+				assert.equal(error.message.split("\n").slice(1).join("\n"), expected);
+				return true;
+			},
+		);
+	}
 });
 
 test("redaction stays fast on repeated key words without a separator", async () => {
