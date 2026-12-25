@@ -338,3 +338,9 @@ test("abandon takes an optional PR and reactivate requires one", () => {
 		'Error: --pr is required for "pr reactivate" (abandoned pull requests are not found from the current branch)',
 	);
 });
+
+test("pr attach uses a numeric-looking path as typed", () => {
+	for (const path of ["0123", "1.10"]) {
+		assert.equal(parseOptions(["pr", "attach", path]).path, path);
+	}
+});
