@@ -1214,3 +1214,64 @@ test("HTTP error bodies redact a PAT next to or split by an escape sequence", as
 		);
 	}
 });
+
+test("truncated HTTP error bodies never end in part of a secret", async () => {
+	const basicCredential = Buffer.from(`:${fakePat}`).toString("base64");
+	const cases = [
+		[fakePat, ""],
+		[basicCredential, ""],
+		// The escape sequence swallows the PAT's first character.
+		[`\u001b${fakePat}`, ""],
+		[`${fakePat.slice(0, 4)}\u0007${fakePat.slice(4)}`, ""],
+		['"password":"made-up,value"', '"password":"<redacted>"'],
+		['"password":"made-up\\"value"', '"password":"<redacted>"'],
+		['password="made-up,value"', "password=<redacted>"],
+		["password='made-up,value'", "password=<redacted>"],
+	];
+	for (const [secret, expected] of cases) {
+		// Cut the secret at every position after its first characters.
+		const start = Math.max(1, secret.indexOf("made-up") + 1);
+		for (let kept = start; kept < secret.length; kept += 1) {
+			// Redacting the first line leaves room for a marker in place of the cut secret.
+			const firstLine = `password=${"x".repeat(100)}\n`;
+			const filler = `${"x".repeat(4_095 - firstLine.length - kept)} `;
+			const azure = createAzureRequester({
+				pat: fakePat,
+				fetch: async () =>
+					new Response(`${firstLine}${filler}${secret}${"y".repeat(100)}`, {
+						status: 500,
+					}),
+			});
+			await assert.rejects(
+				azure.request("https://example.invalid/cut"),
+				(error) => {
+					const excerpt = error.message.split("\n")[2].slice(filler.length);
+					assert.equal(excerpt, expected, `${secret} cut after ${kept}`);
+					return true;
+				},
+			);
+		}
+	}
+});
+
+test("a complete HTTP error body keeps text that looks like the start of the PAT", async () => {
+	const azure = createAzureRequester({
+		pat: fakePat,
+		fetch: async () => new Response("run the test", { status: 500 }),
+	});
+	await assert.rejects(
+		azure.request("https://example.invalid/complete"),
+		/\nrun the test$/,
+	);
+});
+
+test("redaction stays fast on repeated key words without a separator", async () => {
+	const azure = createAzureRequester({
+		pat: fakePat,
+		fetch: async () => new Response("token".repeat(1_000), { status: 500 }),
+	});
+	const start = performance.now();
+	await assert.rejects(azure.request("https://example.invalid/key-words"));
+	// Backtracking took several seconds here; a linear search takes a few milliseconds.
+	assert.ok(performance.now() - start < 1_000);
+});
