@@ -6,11 +6,8 @@ import {
 } from "../shared/azure.ts";
 import { findKnownValue } from "../shared/known-values.ts";
 import type { AzureDevOpsRepoContext } from "../shared/lib.ts";
-import type {
-	PullRequestService,
-	PullRequestState,
-	ReviewerVote,
-} from "./pull-requests.ts";
+import type { PullRequestService, PullRequestState } from "./pull-requests.ts";
+import type { ReviewerVote } from "./reviewers.ts";
 
 /** Reviewer votes a user can cast, with the values Azure DevOps stores. */
 export const VOTES = {
