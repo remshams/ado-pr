@@ -17,11 +17,32 @@
 		"enabled": true,
 		"rules": {
 			"preset": "recommended",
+			"style": {
+				"noExcessiveLinesPerFile": {
+					"level": "error",
+					"options": { "maxLines": 800 }
+				}
+			},
 			"suspicious": {
 				"noControlCharactersInRegex": "off"
 			}
 		}
 	},
+	"overrides": [
+		{
+			"includes": ["**/*.test.mjs", "tests/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noExcessiveLinesPerFile": {
+							"level": "error",
+							"options": { "maxLines": 1500 }
+						}
+					}
+				}
+			}
+		}
+	],
 	"javascript": {
 		"formatter": {
 			"quoteStyle": "double"
