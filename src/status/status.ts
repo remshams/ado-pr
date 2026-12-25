@@ -15,9 +15,11 @@ import {
 	type PullRequest,
 	type PullRequestService,
 	type PullRequestState,
+} from "../pull-requests/pull-requests.ts";
+import {
 	type ReviewerSummary,
 	summarizeReviewers,
-} from "../pull-requests/pull-requests.ts";
+} from "../pull-requests/reviewers.ts";
 import {
 	API_VERSION,
 	pullRequestApiUrl,

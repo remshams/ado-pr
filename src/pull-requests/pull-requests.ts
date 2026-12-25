@@ -24,10 +24,19 @@ import {
 	prepareImages,
 	preflightAttachments,
 	removeAttachmentMarkdown,
-	replaceImagePlaceholder,
 	textAttachmentName,
 	validateImagePlaceholders,
 } from "./attachments.ts";
+import { createAttachmentService } from "./azure-attachments.ts";
+import {
+	assertDescriptionLength,
+	assertEstimatedImageDescriptionLength,
+} from "./description-length.ts";
+import {
+	createReviewerService,
+	formatReviewerVotes,
+	type PullRequestReviewer,
+} from "./reviewers.ts";
 
 export interface PullRequestRepository {
 	id: string;
@@ -84,9 +93,6 @@ export function findMergeStatus(
 ): MergeStatus | undefined {
 	return findKnownValue(MERGE_STATUSES, raw);
 }
-
-/** The vote values Azure DevOps stores for a reviewer. */
-export type ReviewerVote = -10 | -5 | 0 | 5 | 10;
 
 export interface PullRequest {
 	pullRequestId: number;
@@ -155,27 +161,6 @@ interface AttachOptions {
 	nameFlag?: string;
 }
 
-interface AzureIdentity {
-	id: string;
-	customDisplayName?: string;
-	providerDisplayName?: string;
-	isActive?: boolean;
-	properties?: Record<string, unknown>;
-}
-
-interface PullRequestReviewer {
-	id: string;
-	displayName?: string;
-	uniqueName?: string;
-	vote?: ReviewerVote;
-	isRequired?: boolean;
-}
-
-const MAX_DESCRIPTION_LENGTH = 4_000;
-const GUID_LENGTH = 36;
-/** Azure pull request IDs are 32-bit integers; a new PR's ID is unknown before it exists. */
-const MAX_PULL_REQUEST_ID = 2_147_483_647;
-
 export interface PullRequestService {
 	list(options?: PullRequestListOptions): Promise<PullRequest[]>;
 	create(options: CreatePullRequestOptions): Promise<PullRequest>;
@@ -215,117 +200,6 @@ function assertPullRequestId(
 	}
 }
 
-function assertDescriptionLength(description: string, generated = false): void {
-	if (description.length <= MAX_DESCRIPTION_LENGTH) return;
-	throw new Error(
-		`${generated ? "Generated pull request description" : "Pull request description"} exceeds Azure DevOps' 4,000-character limit (received ${description.length} characters).`,
-	);
-}
-
-/**
- * The longest attachment URL Azure is expected to return. Azure may name the project and the
- * repository by GUID instead of by name, so each segment counts at least a GUID's length.
- */
-function longestAttachmentUrl(
-	ctx: AzureDevOpsRepoContext,
-	prId: number,
-	filename: string,
-): string {
-	const segment = (name: string) =>
-		encodeURIComponent(name).padEnd(GUID_LENGTH, "0");
-	return `https://dev.azure.com/${encodeURIComponent(ctx.organization)}/${segment(ctx.project)}/_apis/git/repositories/${segment(ctx.repository)}/pullRequests/${prId}/attachments/${encodeURIComponent(filename)}`;
-}
-
-/** Rejects a description whose image links would push it over the limit, before Azure is changed. */
-function assertEstimatedImageDescriptionLength(
-	ctx: AzureDevOpsRepoContext,
-	description: string,
-	images: readonly PreparedImage[],
-	prId = MAX_PULL_REQUEST_ID,
-): void {
-	const estimated = images.reduce(
-		(text, image) =>
-			replaceImagePlaceholder(text, {
-				displayName: image.filename,
-				url: longestAttachmentUrl(ctx, prId, image.filename),
-			}),
-		description,
-	);
-	if (estimated.length <= MAX_DESCRIPTION_LENGTH) return;
-	throw new Error(
-		`Pull request description with image links would exceed Azure DevOps' 4,000-character limit (estimated ${estimated.length} characters, ${estimated.length - description.length} of them for image links). Shorten the description; nothing was changed.`,
-	);
-}
-
-function identityProperty(
-	identity: AzureIdentity,
-	propertyName: "Account" | "Mail",
-): string | undefined {
-	const property = Object.entries(identity.properties ?? {}).find(
-		([name]) => name.toLowerCase() === propertyName.toLowerCase(),
-	)?.[1];
-	if (typeof property === "string") return property;
-	if (property && typeof property === "object") {
-		const propertyValue = property as { $value?: unknown; value?: unknown };
-		const value = propertyValue.$value ?? propertyValue.value;
-		return typeof value === "string" ? value : undefined;
-	}
-	return undefined;
-}
-
-function identityLabel(identity: AzureIdentity): string {
-	return (
-		identity.customDisplayName ??
-		identity.providerDisplayName ??
-		identityProperty(identity, "Mail") ??
-		identity.id
-	);
-}
-
-function reviewerLabel(reviewer: PullRequestReviewer): string {
-	return reviewer.displayName ?? reviewer.uniqueName ?? reviewer.id;
-}
-
-const VOTE_LABELS: Record<ReviewerVote, string> = {
-	[-10]: "rejected",
-	[-5]: "waiting for author",
-	0: "no vote",
-	5: "approved with suggestions",
-	10: "approved",
-};
-
-export interface ReviewerSummary {
-	name: string;
-	vote: ReviewerVote;
-	voteLabel: string;
-	required: boolean;
-}
-
-/** One summary per reviewer, in the order Azure returns them. */
-export function summarizeReviewers(
-	reviewers: PullRequest["reviewers"],
-): ReviewerSummary[] {
-	return (reviewers ?? []).map((reviewer) => {
-		const vote = reviewer.vote ?? 0;
-		return {
-			name: reviewerLabel(reviewer),
-			vote,
-			// Azure may add vote values; an unknown one is shown as its number.
-			voteLabel: VOTE_LABELS[vote] ?? `vote ${vote}`,
-			required: reviewer.isRequired === true,
-		};
-	});
-}
-
-/** One `<reviewer>: <vote>` entry per reviewer, in the order Azure returns them. */
-export function formatReviewerVotes(
-	reviewers: PullRequest["reviewers"],
-): string[] {
-	return summarizeReviewers(reviewers).map(
-		(reviewer) => `${reviewer.name}: ${reviewer.voteLabel}`,
-	);
-}
-
 /** Removals change the description later, so only an edit without them can check its length now. */
 function assertEditDescriptionLength(
 	description: string | undefined,
@@ -361,6 +235,19 @@ export function createPullRequestService({
 	ctx: AzureDevOpsRepoContext;
 	getCurrentBranch?: (options?: { signal?: AbortSignal }) => Promise<string>;
 }): PullRequestService {
+	const {
+		uploadAttachment,
+		listAttachments,
+		deleteAttachment,
+		uploadImagesWithCleanup,
+	} = createAttachmentService({ azure, ctx });
+	const {
+		resolveReviewers,
+		prepareReviewerEdits,
+		addReviewer,
+		removeReviewer,
+	} = createReviewerService({ azure, ctx });
+
 	async function list(
 		options: PullRequestListOptions = {},
 	): Promise<PullRequest[]> {
@@ -403,181 +290,6 @@ export function createPullRequestService({
 		return data.defaultBranch;
 	}
 
-	async function resolveReviewer(value: string): Promise<AzureIdentity> {
-		if (value === "") {
-			throw new Error("Reviewer search value must not be empty.");
-		}
-		const url =
-			`https://vssps.dev.azure.com/${encodeURIComponent(ctx.organization)}/_apis/identities?` +
-			`searchFilter=General&filterValue=${encodeURIComponent(value)}&queryMembership=None&api-version=${API_VERSION}`;
-		const data = await azure.request<{ value: AzureIdentity[] }>(url);
-		const expected = value.toLowerCase();
-		const matches = data.value.filter((identity) => {
-			if (identity.isActive !== true) return false;
-			return [
-				identity.customDisplayName,
-				identity.providerDisplayName,
-				identityProperty(identity, "Account"),
-				identityProperty(identity, "Mail"),
-			].some((candidate) => candidate?.toLowerCase() === expected);
-		});
-		const uniqueMatches = [
-			...new Map(matches.map((identity) => [identity.id, identity])).values(),
-		];
-
-		if (uniqueMatches.length === 0) {
-			throw new Error(
-				`No active Azure DevOps identity exactly matched reviewer "${value}" by custom display name, display name, account, or mail.`,
-			);
-		}
-		if (uniqueMatches.length > 1) {
-			throw new Error(
-				`Reviewer "${value}" is ambiguous; exact matches were:\n${uniqueMatches
-					.map((identity) => `  ${identityLabel(identity)} (${identity.id})`)
-					.join("\n")}`,
-			);
-		}
-		return uniqueMatches[0];
-	}
-
-	async function resolveReviewers(values: string[]): Promise<AzureIdentity[]> {
-		const identities: AzureIdentity[] = [];
-		for (const value of values) {
-			identities.push(await resolveReviewer(value));
-		}
-		const duplicate = identities.find(
-			(identity, index) =>
-				identities.findIndex((candidate) => candidate.id === identity.id) !==
-				index,
-		);
-		if (duplicate) {
-			throw new Error(
-				`Duplicate resolved reviewer for addition: ${identityLabel(duplicate)} (${duplicate.id}).`,
-			);
-		}
-		return identities;
-	}
-
-	function resolveCurrentReviewers(
-		values: string[],
-		currentReviewers: PullRequestReviewer[],
-		prId: number,
-	): PullRequestReviewer[] {
-		const resolved = values.map((value) => {
-			if (value === "") {
-				throw new Error("Reviewer removal value must not be empty.");
-			}
-			const expected = value.toLowerCase();
-			const matches = currentReviewers.filter((reviewer) =>
-				[reviewer.displayName, reviewer.uniqueName].some(
-					(candidate) => candidate?.toLowerCase() === expected,
-				),
-			);
-			const uniqueMatches = [
-				...new Map(
-					matches.map((reviewer) => [reviewer.id.toLowerCase(), reviewer]),
-				).values(),
-			];
-
-			if (uniqueMatches.length === 0) {
-				throw new Error(
-					`No current reviewer exactly matched "${value}" by display name or unique name on PR #${prId}.`,
-				);
-			}
-			if (uniqueMatches.length > 1) {
-				throw new Error(
-					`Current reviewer "${value}" is ambiguous on PR #${prId}; exact matches were:\n${uniqueMatches
-						.map((reviewer) => `  ${reviewerLabel(reviewer)} (${reviewer.id})`)
-						.join("\n")}`,
-				);
-			}
-			return uniqueMatches[0];
-		});
-
-		const duplicate = resolved.find(
-			(reviewer, index) =>
-				resolved.findIndex(
-					(candidate) =>
-						candidate.id.toLowerCase() === reviewer.id.toLowerCase(),
-				) !== index,
-		);
-		if (duplicate) {
-			throw new Error(
-				`Duplicate resolved reviewer for removal: ${reviewerLabel(duplicate)} (${duplicate.id}).`,
-			);
-		}
-		return resolved;
-	}
-
-	async function uploadAttachment(
-		prId: number,
-		image: PreparedImage,
-	): Promise<PullRequestAttachment> {
-		const url = `${pullRequestApiUrl(ctx, prId, `/attachments/${encodeURIComponent(image.filename)}`)}?api-version=${API_VERSION}`;
-		return azure.request<PullRequestAttachment>(url, {
-			method: "POST",
-			rawBody: image.bytes,
-			contentType: "application/octet-stream",
-		});
-	}
-
-	async function listAttachments(
-		prId: number,
-	): Promise<PullRequestAttachment[]> {
-		const url = `${pullRequestApiUrl(ctx, prId, "/attachments")}?api-version=${API_VERSION}`;
-		const data = await azure.request<{ value: PullRequestAttachment[] }>(url);
-		return data.value;
-	}
-
-	async function deleteAttachment(
-		prId: number,
-		filename: string,
-	): Promise<void> {
-		const url = `${pullRequestApiUrl(ctx, prId, `/attachments/${encodeURIComponent(filename)}`)}?api-version=${API_VERSION}`;
-		await azure.request(url, { method: "DELETE", responseType: "none" });
-	}
-
-	async function uploadImagesWithCleanup(
-		prId: number,
-		description: string,
-		images: PreparedImage[],
-		context: string,
-	): Promise<string> {
-		const uploadedAttachments: PullRequestAttachment[] = [];
-		try {
-			let updatedDescription = description;
-			for (const image of images) {
-				const attachment = await uploadAttachment(prId, image);
-				uploadedAttachments.push(attachment);
-				updatedDescription = replaceImagePlaceholder(
-					updatedDescription,
-					attachment,
-				);
-			}
-			assertDescriptionLength(updatedDescription, true);
-			return updatedDescription;
-		} catch (error) {
-			const cleanupProblems: string[] = [];
-			for (const attachment of [...uploadedAttachments].reverse()) {
-				try {
-					await deleteAttachment(prId, attachment.displayName);
-				} catch (cleanupError) {
-					cleanupProblems.push(
-						`cleanup failed for "${attachment.displayName}": ${(cleanupError as Error).message}`,
-					);
-				}
-			}
-
-			const cleanupSummary =
-				cleanupProblems.length > 0
-					? `\nBest-effort upload cleanup was incomplete: ${cleanupProblems.join("; ")}.`
-					: "";
-			throw new Error(
-				`${(error as Error).message}\n${context}${cleanupSummary}`,
-			);
-		}
-	}
-
 	async function updateAfterImageUploads(
 		prId: number,
 		options: UpdatePullRequestOptions,
@@ -590,32 +302,6 @@ export function createPullRequestService({
 			if (!hasUploadedImages) throw error;
 			throw new Error(`${(error as Error).message}\n${context}`);
 		}
-	}
-
-	async function addReviewer(
-		prId: number,
-		identity: AzureIdentity,
-	): Promise<void> {
-		const url = `${pullRequestApiUrl(ctx, prId, `/reviewers/${encodeURIComponent(identity.id)}`)}?api-version=${API_VERSION}`;
-		await azure.request(url, {
-			method: "PUT",
-			body: { id: identity.id, vote: 0 },
-			responseType: "none",
-		});
-	}
-
-	async function listReviewers(prId: number): Promise<PullRequestReviewer[]> {
-		const url = `${pullRequestApiUrl(ctx, prId, "/reviewers")}?api-version=${API_VERSION}`;
-		const data = await azure.request<{ value: PullRequestReviewer[] }>(url);
-		return data.value;
-	}
-
-	async function removeReviewer(
-		prId: number,
-		reviewer: PullRequestReviewer,
-	): Promise<void> {
-		const url = `${pullRequestApiUrl(ctx, prId, `/reviewers/${encodeURIComponent(reviewer.id)}`)}?api-version=${API_VERSION}`;
-		await azure.request(url, { method: "DELETE", responseType: "none" });
 	}
 
 	/** Lists the active pull requests whose source is the branch (a short name or a full ref). */
@@ -724,43 +410,6 @@ export function createPullRequestService({
 			true,
 			`PR #${created.pullRequestId} was created, but the final description update outcome is uncertain. Newly uploaded attachments were left in place to avoid breaking a possibly applied description.`,
 		);
-	}
-
-	async function prepareReviewerEdits(
-		prId: number,
-		resolvedAdditions: AzureIdentity[],
-		requestedReviewerRemovals: string[],
-	): Promise<{
-		reviewers: AzureIdentity[];
-		removedReviewers: PullRequestReviewer[];
-	}> {
-		const currentReviewers =
-			resolvedAdditions.length > 0 || requestedReviewerRemovals.length > 0
-				? await listReviewers(prId)
-				: [];
-		const removedReviewers = resolveCurrentReviewers(
-			requestedReviewerRemovals,
-			currentReviewers,
-			prId,
-		);
-		const removedReviewerIds = new Set(
-			removedReviewers.map((reviewer) => reviewer.id.toLowerCase()),
-		);
-		const reviewerConflict = resolvedAdditions.find((identity) =>
-			removedReviewerIds.has(identity.id.toLowerCase()),
-		);
-		if (reviewerConflict) {
-			throw new Error(
-				`Cannot add and remove reviewer ${identityLabel(reviewerConflict)} (${reviewerConflict.id}) in the same command.`,
-			);
-		}
-		const currentReviewerIds = new Set(
-			currentReviewers.map((reviewer) => reviewer.id.toLowerCase()),
-		);
-		const reviewers = resolvedAdditions.filter(
-			(identity) => !currentReviewerIds.has(identity.id.toLowerCase()),
-		);
-		return { reviewers, removedReviewers };
 	}
 
 	/** Reads and checks everything the description edit needs, without changing the PR. */
