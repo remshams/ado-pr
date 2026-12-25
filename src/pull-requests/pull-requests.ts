@@ -396,8 +396,14 @@ export function createPullRequestService({
 
 		if (images.length === 0) return created;
 
-		const attachments = await listAttachments(created.pullRequestId);
-		preflightAttachments(attachments, [], images, created.pullRequestId);
+		try {
+			const attachments = await listAttachments(created.pullRequestId);
+			preflightAttachments(attachments, [], images, created.pullRequestId);
+		} catch (error) {
+			throw new Error(
+				`${(error as Error).message}\nPR #${created.pullRequestId} was created with its original placeholder description; no attachments were uploaded.`,
+			);
+		}
 		const updatedDescription = await uploadImagesWithCleanup(
 			created.pullRequestId,
 			description,
