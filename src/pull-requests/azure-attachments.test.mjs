@@ -322,7 +322,7 @@ describe("pull request attachments and description images", () => {
 				draft: false,
 				images: [path],
 			}),
-			/Cannot upload attachment filename "flow\.png" because it already exists on PR #93/,
+			/Cannot upload attachment filename "flow\.png" because it already exists on PR #93\..*\nPR #93 was created with its original placeholder description/,
 		);
 		assert.deepEqual(
 			calls.map(({ method, url }) => ({ method, url })),
@@ -333,6 +333,26 @@ describe("pull request attachments and description images", () => {
 					url: `${repositoryUrl}/pullRequests/93/attachments?api-version=7.1`,
 				},
 			],
+		);
+	});
+
+	test("names the created PR when listing its attachments fails", async (t) => {
+		const path = createTempImage(t, "flow.png");
+		const { service } = createService(t, [
+			{ json: pullRequest({ pullRequestId: 93 }) },
+			{ status: 503, statusText: "Service Unavailable", body: "try later" },
+		]);
+
+		await assert.rejects(
+			service.create({
+				title: "Unavailable",
+				description: "{{image:flow.png}}",
+				sourceBranch: "feature/unavailable",
+				targetBranch: "main",
+				draft: false,
+				images: [path],
+			}),
+			/503 Service Unavailable\ntry later\nPR #93 was created with its original placeholder description; no attachments were uploaded\.$/,
 		);
 	});
 
