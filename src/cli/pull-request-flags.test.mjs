@@ -344,3 +344,12 @@ test("pr attach uses a numeric-looking path as typed", () => {
 		assert.equal(parseOptions(["pr", "attach", path]).path, path);
 	}
 });
+
+test("pr create rejects an empty source or target branch", () => {
+	for (const flag of ["--source", "--target"]) {
+		assertUsageError(
+			runCli("pr", "create", "--title", "T", flag, ""),
+			`Error: ${flag} requires a non-empty branch for "pr create"`,
+		);
+	}
+});
