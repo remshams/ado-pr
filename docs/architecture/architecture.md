@@ -356,6 +356,8 @@ responses. CLI subprocess tests check streams, exit codes and signals; launcher
 tests use temporary dotenv files, pipes and a fake `op` executable.
 
 `pnpm check` runs TypeScript checking, Biome lint/format checks, tests and Fallow.
+Biome also limits file length: 800 lines for production files, 1,500 for test files and
+test support.
 Fallow collects fresh V8 coverage, including CLI subprocess coverage, then checks
 dead code, duplicates, architecture boundaries and a CRAP limit of 12.
 
