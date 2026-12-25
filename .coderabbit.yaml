@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 reviews:
   auto_review:
-    # Agents trigger reviews with "@coderabbitai review" to stay under the rate limit.
+    # The project doesn't use CodeRabbit reviews. Without this file they would run on every PR.
     enabled: false
     # Also review stacked pull requests that target another feature branch.
     base_branches:
