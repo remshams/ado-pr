@@ -1,6 +1,6 @@
 # ado-pr
 
-A TypeScript CLI, `pr.sh`, that developers' coding agents use to manage Azure DevOps pull requests, review threads and PR validation builds. Node >= 22.6 strips the types; there is no build step. The [azure-pr skill](skills/azure-pr/SKILL.md) covers installing and using it. When a command, flag or output changes, update the skill in the same change.
+A TypeScript CLI, `pr.sh`, that developers' coding agents use to manage Azure DevOps pull requests, review threads and PR validation builds. Node >= 22.6 strips the types; there is no build step. The [azure-pr skill](skills/azure-pr/SKILL.md) covers installing and using it. When a CLI change makes the skill wrong or incomplete, update it in the same change.
 
 ## Architecture documentation
 
@@ -16,15 +16,16 @@ Start with [the architecture document](docs/architecture/architecture.md). Use t
 
 ## Checks
 
-Run `pnpm check` before committing. CI also runs `pnpm mutation` on the changed code, which is optional locally.
+Run `pnpm check` before committing. CI also runs `pnpm mutation`; locally it is optional.
 
 End-to-end tests are `src/pr-*.test.mjs` and `tests/pr-sh.test.mjs`. They run the CLI and check only what a caller can observe.
 
 ## Commits
 
-Use Conventional Commits with one of these types: `feat`, `fix`, `refactor`, `chore`, `build`, `docs`, `perf`, `test`, `style`, `ci`, `revert`.
+Use Conventional Commits with one of these types: `feat`, `fix`, `refactor`, `chore`, `build`, `docs`, `perf`, `test`, `style`, `ci`, `revert`. A repository move or codebase formatting may be one commit.
 
 ## Pull requests
 
+- Don't request CodeRabbit reviews.
 - A change to the launcher `pr.sh` or to module boundaries also needs the `human review required` label.
 - Merge a PR with the label only after the maintainer approves it, through a GitHub review or a message, and leave the label on. Merge a PR without it once CI passes.
