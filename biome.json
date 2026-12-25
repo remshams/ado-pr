@@ -41,6 +41,26 @@
 					}
 				}
 			}
+		},
+		{
+			"includes": ["src/pr-*.test.mjs", "tests/pr-sh.test.mjs"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["./**/*.ts", "../src/**", "../tests/support/**"],
+										"message": "End-to-end tests drive the tool only through the CLI. Run it with runPr or startPr from tests/test-helpers.mjs and check its output, exit code and requests, or put this test beside the module it covers."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
 		}
 	],
 	"javascript": {

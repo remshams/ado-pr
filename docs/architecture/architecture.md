@@ -122,7 +122,8 @@ folders as boundary zones with explicit allowed dependencies.
 
 ## Runtime flow
 
-Link the launcher into a directory on PATH, as `AGENTS.md` describes, then run
+Link the launcher into a directory on PATH, as the
+[azure-pr skill](../../skills/azure-pr/SKILL.md) describes, then run
 `pr.sh` from the target checkout. The launcher resolves its real path with
 `readlink -f` to find its source and dependencies without changing the caller's
 working directory. It prefers an exported `AZURE_DEVOPS_PAT`, then loads `.env`
@@ -353,7 +354,8 @@ subprocess runners. The FIFO fetch implementation in
 [`tests/fixtures/fetch-preload.mjs`](../../tests/fixtures/fetch-preload.mjs). The preload replaces fetch in CLI subprocesses,
 records requests with redacted authorisation, and rejects unused or unexpected
 responses. CLI subprocess tests check streams, exit codes and signals; launcher
-tests use temporary dotenv files, pipes and a fake `op` executable.
+tests use temporary dotenv files, pipes and a fake `op` executable. A Biome rule
+keeps both kinds of test from importing source modules.
 
 `pnpm check` runs TypeScript checking, Biome lint/format checks, tests and Fallow.
 Biome also limits file length: 800 lines for production files, 1,500 for test files and
