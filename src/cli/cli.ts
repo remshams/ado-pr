@@ -122,11 +122,12 @@ export function parseArgs(args: string[] = process.argv.slice(2)): CliOptions {
 	}
 
 	const argv = minimist(args, {
-		string: [...STRING_FLAG_NAMES],
+		// "_" keeps positional arguments as typed; otherwise the path 0123 becomes 123.
+		string: [...STRING_FLAG_NAMES, "_"],
 		boolean: [...BOOLEAN_FLAG_NAMES],
 		alias: { h: "help" },
 	});
-	const positional = argv._.map(String);
+	const positional = argv._;
 	const resource = positional[0];
 	const command = positional[1];
 
