@@ -34,6 +34,8 @@
 			"linter": {
 				"rules": {
 					"style": {
+						// Split a test file that mixes several features by feature. If it covers a
+						// single feature, don't split it to get below the limit; raise the limit.
 						"noExcessiveLinesPerFile": {
 							"level": "error",
 							"options": { "maxLines": 1500 }
