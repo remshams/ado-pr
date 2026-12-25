@@ -1245,8 +1245,11 @@ test("truncated HTTP error bodies never end in part of a secret", async () => {
 			await assert.rejects(
 				azure.request("https://example.invalid/cut"),
 				(error) => {
-					const excerpt = error.message.split("\n")[2].slice(filler.length);
-					assert.equal(excerpt, expected, `${secret} cut after ${kept}`);
+					assert.equal(
+						error.message.slice(error.message.indexOf("\n") + 1),
+						`password=<redacted>\n${filler}${expected}\n<response body truncated>`,
+						`${secret} cut after ${kept}`,
+					);
 					return true;
 				},
 			);
@@ -1254,9 +1257,15 @@ test("truncated HTTP error bodies never end in part of a secret", async () => {
 	}
 });
 
-test("a complete HTTP error body keeps the text after an unclosed quote or a PAT-like ending", async () => {
+test("a complete HTTP error body loses only its secrets", async () => {
 	for (const [body, expected] of [
 		["run the test", "run the test"],
+		[
+			"x-client_secret-id = 'made, up' kept",
+			"x-client_secret-id = <redacted> kept",
+		],
+		['Authorization: Basic "made, up" kept', "Authorization: <redacted> kept"],
+		["Authorization: Bearer 'made, up' kept", "Authorization: <redacted> kept"],
 		[
 			"Invalid token: 'abc, see details\nTF400813: not authorized",
 			"Invalid token: <redacted>, see details\nTF400813: not authorized",
