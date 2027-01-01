@@ -1,6 +1,6 @@
 ---
 name: azure-pr
-description: "Manage Azure DevOps pull requests, review comments, and Azure Pipelines validation builds with pr.sh: inspect/retry builds, list/create/inspect PRs, read PR diffs by iteration or since your last review, check PR readiness with `pr status`, complete PRs or set auto-complete, update descriptions/images/reviewers/draft state or retarget PRs, inspect feedback, vote on, abandon or reactivate PRs, post/reply/edit/delete/resolve/reopen comments, and run batch operations. Use whenever the user asks to manage an Azure DevOps pull request, review feedback, or PR validation build."
+description: Use for any work on an Azure DevOps pull request, such as creating, reading, reviewing, commenting or completing it, or checking its validation builds.
 ---
 
 # Azure DevOps PR tooling
